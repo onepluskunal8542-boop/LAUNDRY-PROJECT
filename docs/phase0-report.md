@@ -64,3 +64,24 @@ Brand icon `mobile/assets/icon.png`, splash `mobile/assets/splash.png`, logo `mo
 
 ## Approval gate
 Phase 1 (Order Creation) begins only after explicit project-owner approval of this report and provisioning of Supabase access.
+
+---
+
+## Addendum — Live provisioning (2027-01-01, same day)
+
+Owner supplied Supabase and GitHub access; the following is now **actually provisioned and verified** (not simulated):
+
+| Item | Value / Result |
+|---|---|
+| Supabase project | `LAUNDRY DESK` — ref `puslltboyumyanyhfjsz`, region `eu-west-1` (owner chose to reuse the existing project rather than create a duplicate) |
+| Migrations applied | `0001_init.sql`, `0002_rls_and_functions.sql`, `seed.sql` — applied to the live database; 8 tables confirmed with `relrowsecurity = true` |
+| Schema fix required | Supabase owns the `auth` schema, so helper functions moved to `public.laundydesk_current_user_id()` / `public.laundydesk_current_shop_id()`; migration + local SQL validator re-run (**PASS**) |
+| Seed data | Shop `Shivaay Laundry & Dry Cleaners`, token counter `0`, `token_max 99999` |
+| Public signup | **Disabled** via Auth config |
+| Owner account | `Owner.shop@gmail.com` created in Supabase Auth (`email_confirm=true`, UUID `adde4c53-…`) and linked in `shop_members` as `owner` |
+| End-to-end auth proof | Real password grant against Supabase Auth → JWT → FastAPI JWKS verification → RLS context → `GET /me` returned the real shop, receipt header and `role: owner` |
+| Live health | `GET /health` → `200 {"status":"ok","database":"ok"}` against the Supabase database |
+| Git repository | `github.com/onepluskunal8542-boop/LAUNDRY-PROJECT` (branch `main`); secret scan before push found no `.env`, keystore or key files |
+| Secrets handling | `backend/.env` and `mobile/.env` are git-ignored and untracked; the service-role key is never used at runtime by the API |
+
+Remaining in this step: backend must be reachable over public HTTPS (Render deploy in progress), then the app must be built and the API URL wired into `mobile/.env`.
