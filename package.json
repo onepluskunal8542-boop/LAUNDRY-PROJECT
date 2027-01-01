@@ -1,0 +1,12 @@
+{
+  "name": "laundydesk-tooling",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Development tooling for LaundryDesk database validation",
+  "scripts": {
+    "validate:sql": "node database/validate_migrations.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.4"
+  }
+}
