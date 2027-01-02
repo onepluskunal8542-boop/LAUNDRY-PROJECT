@@ -19,6 +19,7 @@ class Settings(BaseSettings):
 
     database_url: str = ""
     allowed_origins: str = "http://localhost:8081"
+    allowed_origin_regex: str = ""
     rate_limit_per_minute: int = Field(default=120, ge=1, le=10000)
     request_timeout_seconds: int = Field(default=15, ge=1, le=120)
 

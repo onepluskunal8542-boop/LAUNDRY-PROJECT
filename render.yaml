@@ -24,6 +24,9 @@ services:
         value: ""
       - key: ALLOWED_ORIGINS
         value: https://laundydesk.app,http://localhost:8081,http://localhost:8090,http://127.0.0.1:8090
+      # Sandbox/web-preview origins (dev + design review only).
+      - key: ALLOWED_ORIGIN_REGEX
+        value: '^https://[a-z0-9-]+\.e2b\.app$'
       - key: RATE_LIMIT_PER_MINUTE
         value: "120"
       - key: REQUEST_TIMEOUT_SECONDS
