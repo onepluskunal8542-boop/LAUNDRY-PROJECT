@@ -111,3 +111,22 @@ Remaining in this step: backend must be reachable over public HTTPS (Render depl
 - Installation on a physical Android device — **not performed**; owner accepted device testing as pending.
 - No Play Store publishing (internal-distribution APK only).
 - Phase 1 order lifecycle features remain unimplemented by design.
+
+## Addendum 3 — Frontend verification (visual proof)
+
+The APK is a real React Native UI, not a shell. Screens rendered from the same codebase and captured in `docs/screenshots/`:
+
+| Screenshot | Screen | Verified behaviour |
+|---|---|---|
+| `01-login.png` | Owner sign in | Branded mark, tagline, email/password fields, primary CTA, reset link |
+| `02-login-validation.png` | Login validation | Empty submit shows "Enter a valid email address." / "Password must be at least 8 characters." |
+| `03-reset-password.png` | Reset password | Email field, send-link action, back navigation |
+| `04-home-authenticated.png` | Home (signed in) | Real login → real Supabase JWT → hosted API → live shop card "Shivaay Laundry & Dry Cleaners", owner email, `INR · Asia/Kolkata` |
+
+Method: `expo export --platform web` served locally, driven by headless Chromium (Playwright), with the owner account and the deployed API — no mocked responses.
+
+Supporting change: session storage moved to `services/secureStorage.ts` (native, Expo SecureStore) with a `secureStorage.web.ts` browser fallback, so the same UI can be reviewed in a browser. **Android builds continue to use SecureStore**; the web file is never bundled into the APK. Typecheck PASS, 7 unit tests PASS after the change.
+
+Also corrected: backend CORS allowlist now includes the local review origins (`render.yaml`), redeployed automatically.
+
+**Scope reminder:** these four screens are the full Phase 0 surface. Order creation, token preview, search, payments, closure, WhatsApp receipt and dashboard screens do **not exist yet** — they belong to Phases 1–4 and will be built after owner approval.
