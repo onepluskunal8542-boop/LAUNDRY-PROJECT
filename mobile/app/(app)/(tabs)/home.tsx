@@ -12,6 +12,7 @@ import { colors, fonts, radius, spacing, typography } from '@/constants/theme';
 import { useAppUpdate } from '@/hooks/useAppUpdate';
 import { getDashboard, getMe, getTokenPreview } from '@/services/api';
 import { formatINR } from '@/utils/format';
+import { asArray } from '@/utils/safe';
 
 function greeting(): string {
   const hour = new Date().getHours();
@@ -27,7 +28,7 @@ export default function HomeScreen() {
   const preview = useQuery({ queryKey: ['token-preview'], queryFn: getTokenPreview });
 
   const shopName = me.data?.shop.name ?? 'Your shop';
-  const recent = useMemo(() => dashboard.data?.recent_orders ?? [], [dashboard.data]);
+  const recent = useMemo(() => asArray<NonNullable<typeof dashboard.data>['recent_orders'][number]>(dashboard.data?.recent_orders), [dashboard.data]);
 
   return (
     <Screen bottomInset={24}>

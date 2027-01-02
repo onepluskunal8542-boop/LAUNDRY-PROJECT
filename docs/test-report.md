@@ -177,7 +177,26 @@ so any UPI app scans a correct, payable intent.
 | OTA `fd134011-21f7-4dc9-9b27-31e5e318a1e1` (runtime 1.0.0, android) | published, verified via `eas update:list` |
 | APK 1.1.0 (`release/laundydesk-1.1.0.apk`) | built by EAS (`8d89985d-…`), versionCode 2, signed with the same keystore, image picker + fonts present in `classes.dex` |
 
-## 7. Android bundle
+## 7. Reliability hardening (2027-01-02)
+
+| Check | Result |
+| --- | --- |
+| Deliberate render failure injected into a route | branded recovery screen shown ("Try again" / "Restart app" / technical details), app kept running — screenshot `19-error-boundary.png` |
+| Settings → Diagnostics | shows app version 1.1.0, runtime, update id, error count and "Share diagnostics" — screenshot `20-settings-diagnostics.png` |
+| `utils/safe.ts` unit tests | total functions: `asArray` on 6 bad shapes, `asNumber` never NaN, `asString`/`asBoolean`, `safeCall` swallowing, `clampMoney` |
+| `utils/errorLog.ts` unit tests | 25-entry cap, newest first, listener notification, listener failure isolation, share text |
+| `utils/globalErrorHandler` unit test | installs exactly once, journals uncaught errors, no-op when `ErrorUtils` is absent |
+| Mobile suite | **28 passed** (was 20) |
+| Backend suite | **28 passed** |
+| Typecheck / web export | clean |
+| OTA published | runtime 1.1.0 → `bd1aee16-b7e0-4fae-a4dc-df856b9ca15a`; runtime 1.0.0 (older install) → `c3ac88bb-804d-48a1-86f7-cb734346f5c5` |
+
+CI (`.github/workflows/ci.yml`) runs backend pytest + mobile typecheck + mobile tests + an
+Android bundle check on every push. Nightly backup (`.github/workflows/backup.yml`) exports
+orders/payments/customers/settings to a 90-day artifact once `DATABASE_URL` is added as a
+repository secret.
+
+## 8. Android bundle
 
 `npx expo export --platform android` → success (`entry-*.hbc`, 4.8 MB), so the OTA bundle
 for runtimeVersion 1.0.0 builds cleanly. The custom Inter fonts need `expo-font`, which is

@@ -10,8 +10,14 @@ import {
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import { RouteErrorBoundary } from '@/components/AppErrorBoundary';
 import { colors } from '@/constants/theme';
 import { AuthProvider, useAuth } from '@/hooks/useAuth';
+import { installGlobalErrorHandler } from '@/utils/globalErrorHandler';
+
+export const ErrorBoundary = RouteErrorBoundary;
+
+installGlobalErrorHandler(__DEV__);
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 

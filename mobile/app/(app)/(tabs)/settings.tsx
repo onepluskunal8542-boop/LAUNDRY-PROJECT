@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import Constants from 'expo-constants';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { DiagnosticsCard } from '@/components/DiagnosticsCard';
 import { Field } from '@/components/Field';
 import { UpiQrCard } from '@/components/UpiQrCard';
 import { Screen } from '@/components/Screen';
@@ -144,8 +146,10 @@ export default function SettingsScreen() {
             <Button label="Sign out" variant="secondary" onPress={() => setConfirmSignOut(true)} />
           </Card>
 
+          <DiagnosticsCard />
+
           <View style={styles.about}>
-            <Text style={styles.aboutText}>LaundryDesk 1.0.0</Text>
+            <Text style={styles.aboutText}>LaundryDesk {Constants.expoConfig?.version ?? ''}</Text>
             <Text style={styles.aboutText}>Every order is stored in the cloud and kept forever.</Text>
           </View>
         </>

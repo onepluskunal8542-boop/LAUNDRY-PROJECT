@@ -8,6 +8,7 @@ import { SegmentedControl } from '@/components/SegmentedControl';
 import { EmptyView, ErrorView, LoadingView } from '@/components/StateViews';
 import { colors, radius, spacing, typography } from '@/constants/theme';
 import { getOrders } from '@/services/api';
+import { asArray } from '@/utils/safe';
 
 type StatusFilter = 'ALL' | 'OPEN' | 'CLOSED';
 const FILTERS = [
@@ -31,7 +32,7 @@ export default function OrdersScreen() {
     queryFn: () => getOrders(debounced, filter === 'ALL' ? undefined : filter),
   });
 
-  const items = useMemo(() => orders.data?.items ?? [], [orders.data]);
+  const items = useMemo(() => asArray<NonNullable<typeof orders.data>['items'][number]>(orders.data?.items), [orders.data]);
   const total = orders.data?.total ?? 0;
 
   return (

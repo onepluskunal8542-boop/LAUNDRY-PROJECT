@@ -100,3 +100,18 @@ Update group `fd134011-21f7-4dc9-9b27-31e5e318a1e1` (branch `preview`, runtimeVe
 Android) carries the redesign to the already-installed 1.0.0 app. It includes the QR-upload UI,
 which detects the missing native picker and asks the owner to install the 1.1.0 build instead
 of crashing.
+
+### Reliability update (OTA, 2027-01-02)
+
+- Route-level error boundaries on the root, app and auth layouts: a render error shows a
+  branded recovery screen instead of a white screen or "app keeps stopping".
+- Global JavaScript error handler journals uncaught errors in production (red box retained in
+  development) and never rethrows.
+- `utils/safe.ts` guards every screen against missing/malformed API fields (`asArray`,
+  `asNumber`, `asString`, `safeCall`, `clampMoney`).
+- Settings → **Diagnostics**: app version, runtime, update id, errors this session, one-tap
+  "Share diagnostics" over WhatsApp.
+- CI workflow (tests + typecheck + bundle check on every push), nightly data backup workflow,
+  `scripts/backup-data.sh`, `scripts/rollback-update.sh` (instant rollback to the embedded
+  bundle or to a previous update group).
+- Published to runtime 1.1.0 (`bd1aee16…`) and runtime 1.0.0 (`c3ac88bb…`).

@@ -1,0 +1,29 @@
+name: Nightly data backup
+
+# Free safety net: every night the shop's data is exported and kept as a build artifact
+# for 90 days. Requires the repository secret DATABASE_URL (Supabase connection string).
+on:
+  schedule:
+    - cron: '30 19 * * *' # 01:00 IST
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check secret
+        id: guard
+        run: |
+          if [ -z "${{ secrets.DATABASE_URL }}" ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; else echo "skip=false" >> "$GITHUB_OUTPUT"; fi
+      - name: Export tables
+        if: steps.guard.outputs.skip == 'false'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: ./scripts/backup-data.sh "backups/$(date -u +%Y%m%dT%H%M%SZ)"
+      - uses: actions/upload-artifact@v4
+        if: steps.guard.outputs.skip == 'false'
+        with:
+          name: laundydesk-backup-${{ github.run_id }}
+          path: backups/
+          retention-days: 90

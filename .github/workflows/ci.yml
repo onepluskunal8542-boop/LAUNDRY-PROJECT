@@ -1,0 +1,41 @@
+name: CI
+
+# Free on GitHub: runs on every push so a broken change can never reach the shop phone
+# through an over-the-air update.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install -r requirements.txt pytest
+      - run: python -m pytest -q
+
+  mobile:
+    name: Mobile typecheck + tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Bundle check (catches import-time crashes before an update is published)
+        run: npx expo export --platform android --output-dir /tmp/export-check

@@ -20,6 +20,7 @@ import {
   markReceiptSent,
   recordPayment,
 } from '@/services/api';
+import { asArray, asNumber } from '@/utils/safe';
 import { formatDayLabel, formatINR, formatTime } from '@/utils/format';
 import { newIdempotencyKey } from '@/utils/idempotency';
 import { openWhatsApp } from '@/utils/whatsapp';
@@ -52,7 +53,9 @@ export default function OrderDetailScreen() {
   }, [queryClient, orderId]);
 
   const order = orderQuery.data;
-  const balance = order ? Number(order.remaining_balance) : 0;
+  const balance = order ? asNumber(order.remaining_balance) : 0;
+  const items = asArray<NonNullable<typeof order>['items'][number]>(order?.items);
+  const payments = asArray<NonNullable<typeof order>['payments'][number]>(order?.payments);
   const isClosed = order?.status === 'CLOSED';
 
   const upiLink = useQuery({
@@ -239,8 +242,8 @@ export default function OrderDetailScreen() {
 
       <Card style={styles.card}>
         <Text style={styles.cardTitle}>Clothes</Text>
-        {order.items.map((item) => (
-          <View key={item.id} style={styles.lineRow}>
+        {items.map((item, index) => (
+          <View key={item.id ?? `item-${index}`} style={styles.lineRow}>
             <Text style={styles.lineLabel}>
               {item.quantity} × {item.item_name}
             </Text>
@@ -357,11 +360,11 @@ export default function OrderDetailScreen() {
 
       <Card style={styles.card}>
         <Text style={styles.cardTitle}>Payments</Text>
-        {order.payments.length === 0 ? (
+        {payments.length === 0 ? (
           <Text style={styles.metaText}>No payments recorded yet.</Text>
         ) : (
-          order.payments.map((payment) => (
-            <View key={payment.id} style={styles.lineRow}>
+          payments.map((payment, index) => (
+            <View key={payment.id ?? `payment-${index}`} style={styles.lineRow}>
               <View style={styles.flex}>
                 <Text style={styles.lineLabel}>
                   {payment.method} · {formatDayLabel(payment.created_at)} {formatTime(payment.created_at)}

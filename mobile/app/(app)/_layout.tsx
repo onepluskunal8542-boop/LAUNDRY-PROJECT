@@ -2,6 +2,7 @@ import React from 'react';
 import { Redirect, Stack } from 'expo-router';
 import { colors } from '@/constants/theme';
 import { useAuth } from '@/hooks/useAuth';
+import { RouteErrorBoundary } from '@/components/AppErrorBoundary';
 
 export default function AppLayout() {
   const { status } = useAuth();
@@ -20,3 +21,5 @@ export default function AppLayout() {
     </Stack>
   );
 }
+
+export const ErrorBoundary = RouteErrorBoundary;
