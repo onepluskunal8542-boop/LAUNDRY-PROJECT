@@ -23,7 +23,7 @@ services:
       - key: SUPABASE_JWT_SECRET
         value: ""
       - key: ALLOWED_ORIGINS
-        value: https://laundydesk.app
+        value: https://laundydesk.app,http://localhost:8081,http://localhost:8090,http://127.0.0.1:8090
       - key: RATE_LIMIT_PER_MINUTE
         value: "120"
       - key: REQUEST_TIMEOUT_SECONDS
