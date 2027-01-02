@@ -56,3 +56,86 @@ Covers:
 - Physical Android device install/testing (**pending owner**)
 - Load testing beyond 10 concurrent writes
 - Play Store submission/review
+
+---
+
+# Test report — v1.1 redesign + UPI QR (2027-01-02)
+
+Scope: full UI/UX redesign per the official design direction, plus feature set A
+(UPI QR on the order screen, quick-fill amounts, payment notes).
+
+## 1. Automated
+
+| Suite | Command | Result |
+| --- | --- | --- |
+| Backend unit | `python3 -m pytest` (backend/) | **24 passed** (was 15; +4 UPI payload/QR tests, +5 UPI route contract tests) |
+| Mobile unit | `npm test` (mobile/) | **19 passed** (was 14; +4 Indian-grouping/currency/date tests, +5 contract tests) |
+| TypeScript | `npx tsc --noEmit` | **clean** |
+| Web bundle | `npx expo export --platform web` | **success** (all routes bundled) |
+
+New backend tests:
+- `tests/test_upi_qr.py` — payload contains `pa/pn/am/cu/tn`, amount omitted at ₹0,
+  characters escaped (`a+b@upi`, `Ram & Sons?`), PNG signature + size.
+- `tests/test_upi_routes.py` — `/upi-link` and `/upi-qr` require auth (401), unknown order
+  → 404 `ORDER_NOT_FOUND`, shop without a UPI ID → 409 `UPI_NOT_CONFIGURED`.
+
+New mobile tests:
+- `__tests__/format.test.ts` — `groupIndianDigits` (1,250 / 12,500 / 1,25,000 / 12,34,56,789),
+  `formatINR` lakh output, forced/suppressed paise, `formatShortDate`.
+- `__tests__/base64.test.ts` — byte→base64 encoder used for the in-app QR data URI.
+- `__tests__/contracts.test.ts` — API client still calls `/upi-qr` + `/upi-link` and sends
+  `note`; order screen keeps quick-fill chips, the note field, the confirmation dialog and
+  the "close only at ₹0" guard; navigation is exactly Home/Orders/Settings; theme keeps the
+  locked palette, Inter faces and the 52px touch floor; amounts go through `formatINR`.
+
+## 2. Deployment verified
+
+- `GET /health` → 200 on `https://laundydesk-api.onrender.com`.
+- `GET /orders/{id}/upi-link` and `/upi-qr` → **401 without a token** (routes live in
+  production after the Render redeploy; before the redeploy they returned 404).
+- Migration `0004_payment_notes.sql` applied to the live database (`payments.note`,
+  `CHECK (1..200 chars)`).
+
+## 3. End-to-end walkthrough (headless Chromium, 412×900, against the live API)
+
+Screenshots: `docs/screenshots/redesign/01…15`.
+
+| # | Step | Result |
+| --- | --- | --- |
+| 1 | Login screen | ✅ new brand card, Inter, 58px Sign in |
+| 2 | Submit empty | ✅ inline field errors, no request sent |
+| 3 | Sign in | ✅ Home: shop name, greeting, next token, today tiles, recent orders |
+| 4 | Orders tab | ✅ list with token/name/amount/date and OPEN/PAID/CLOSED pills |
+| 5 | Search "0000" | ✅ filtered results, count line |
+| 6 | Search "zzzz-no-match" | ✅ "No matching orders" empty state |
+| 7 | Settings | ✅ real shop name, UPI ID `shop@upi`, receipt header/footer |
+| 8 | New order (empty) | ✅ next-token preview 00003 |
+| 9 | New order (filled) | ✅ 2×Shirt + 1×Bed Sheet, ₹1,250 total, ₹500 advance, balance card |
+| 10 | Create order | ✅ **real write** → token 00003, balance ₹750, **UPI QR rendered for ₹750** |
+| 11 | Record ₹200 by UPI + note | ✅ form filled from the ₹200 quick-fill chip |
+| 12 | Payment recorded | ✅ success banner, balance ₹550, QR re-rendered for ₹550, note shown in history |
+| 13 | Settle ₹550 (Full chip) | ✅ balance ₹0, status "PAID · READY TO CLOSE" |
+| 14 | Close order | ✅ confirmation dialog "Closing is final…" |
+| 15 | Confirm close | ✅ status CLOSED, ₹0 settled, QR and payment form hidden, history kept |
+
+Database after the walkthrough (production Supabase):
+
+```
+token 1  CLOSED  ₹350  paid ₹350  (2 payments)
+token 2  OPEN    ₹663  paid ₹663  (1 payment)
+token 3  CLOSED  ₹1,250 paid ₹1,250 (3 payments)
+
+payments.note sample: 200.00 | UPI | "Advance by UPI, ref 4471"
+```
+
+Zero browser console errors or page errors across the whole walkthrough.
+
+Verification data to clean up before launch: orders 00001–00003 are verification rows
+(00003 is named "Verification Order"); they can stay closed or be removed when the
+owner resets the shop for real use.
+
+## 4. Not performed
+
+- **Physical Android device testing of this redesign** — the OTA update must be opened by
+  the owner on the installed 1.0.0 app to confirm the new UI on hardware.
+- Play Store submission.

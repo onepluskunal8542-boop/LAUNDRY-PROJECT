@@ -3,10 +3,10 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 OUT = Path(__file__).parent
-NAVY = (20, 43, 79, 255)
-NAVY_DARK = (14, 31, 58, 255)
+FOREST = (23, 63, 53, 255)       # #173F35
+FOREST_DARK = (16, 46, 39, 255)  # #102E27
 WHITE = (255, 255, 255, 255)
-GREEN = (31, 138, 91, 255)
+GOLD = (198, 166, 107, 255)      # #C6A66B
 SS = 4  # supersampling factor
 
 
@@ -21,7 +21,7 @@ def shirt_polygon(scale: float, cx: float, cy: float) -> list[tuple[float, float
     return [(cx + x * scale, cy + y * scale) for x, y in pts]
 
 
-def make_icon(size: int = 1024, rounded: bool = True, bg: tuple = NAVY) -> Image.Image:
+def make_icon(size: int = 1024, rounded: bool = True, bg: tuple = FOREST) -> Image.Image:
     s = size * SS
     img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
@@ -34,15 +34,15 @@ def make_icon(size: int = 1024, rounded: bool = True, bg: tuple = NAVY) -> Image
     d.polygon(shirt_polygon(scale, cx, cy), fill=WHITE)
     # Small laundry token tag accent on the shirt
     tag = (cx + scale * 0.08, cy + scale * 0.10, cx + scale * 0.19, cy + scale * 0.22)
-    d.rounded_rectangle(tag, radius=int(s * 0.014), fill=NAVY)
-    d.ellipse((cx + scale * 0.115, cy + scale * 0.145, cx + scale * 0.155, cy + scale * 0.185), fill=GREEN)
+    d.rounded_rectangle(tag, radius=int(s * 0.014), fill=FOREST)
+    d.ellipse((cx + scale * 0.115, cy + scale * 0.145, cx + scale * 0.155, cy + scale * 0.185), fill=GOLD)
     return img.resize((size, size), Image.Resampling.LANCZOS)
 
 
 def make_splash() -> Image.Image:
     w, h = 1080 * SS, 1920 * SS
-    img = Image.new("RGBA", (w, h), NAVY)
-    icon = make_icon(int(240 * SS), rounded=True, bg=NAVY)
+    img = Image.new("RGBA", (w, h), FOREST)
+    icon = make_icon(int(240 * SS), rounded=True, bg=FOREST)
     iw, ih = icon.size
     img.alpha_composite(icon, ((w - iw) // 2, int(h * 0.42) - ih // 2))
     return img.resize((1080, 1920), Image.Resampling.LANCZOS)
@@ -50,15 +50,15 @@ def make_splash() -> Image.Image:
 
 def main() -> None:
     make_icon().save(OUT / "icon.png")
-    make_icon(rounded=False, bg=NAVY_DARK).save(OUT / "adaptive-icon.png")
+    make_icon(rounded=False, bg=FOREST_DARK).save(OUT / "adaptive-icon.png")
     make_icon(size=48, rounded=True).save(OUT / "favicon.png")
     make_splash().save(OUT / "splash.png")
     (OUT / "logo.svg").write_text(
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">'
-        '<rect width="128" height="128" rx="28" fill="#142B4F"/>'
+        '<rect width="128" height="128" rx="28" fill="#173F35"/>'
         '<path d="M43 30 L55 24 Q64 31 73 24 L85 30 L101 43 L91 56 L84 50 L84 101 L44 101 L44 50 L37 56 L27 43 Z" fill="#FFFFFF"/>'
-        '<rect x="72" y="58" width="14" height="14" rx="3" fill="#142B4F"/>'
-        '<circle cx="79" cy="65" r="3" fill="#1F8A5B"/>'
+        '<rect x="72" y="58" width="14" height="14" rx="3" fill="#173F35"/>'
+        '<circle cx="79" cy="65" r="3" fill="#C6A66B"/>'
         '</svg>\n',
         encoding="utf-8",
     )

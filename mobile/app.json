@@ -11,7 +11,7 @@
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#142B4F"
+      "backgroundColor": "#173F35"
     },
     "assetBundlePatterns": [
       "**/*"
@@ -20,7 +20,7 @@
       "package": "com.laundydesk.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#142B4F"
+        "backgroundColor": "#173F35"
       },
       "permissions": [
         "INTERNET"

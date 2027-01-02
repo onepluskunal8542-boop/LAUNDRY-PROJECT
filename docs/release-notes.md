@@ -38,3 +38,30 @@
 - **Critical:** email/password/name fields could not be typed into on a real Android device. React Native reports typing through `onChangeText`, while react-hook-form's generic `onChange` expects a DOM-style event, so controlled inputs stayed empty. The field component now binds `onChangeText` explicitly; a source-contract regression test was added.
 - Delivered over-the-air on the `preview` channel (runtimeVersion 1.0.0) — no reinstall required.
 - Root cause of why it passed earlier verification: the web build uses DOM events, so the browser walkthrough exercised a different code path than the phone.
+
+### 1.1.0 redesign (OTA, runtimeVersion 1.0.0, `preview` channel)
+
+**Design**
+- Complete visual rebuild on the locked palette (forest `#173F35` / ivory `#F7F5EF` /
+  champagne gold `#C6A66B`), Inter typography, 52–58px touch targets and near-flat
+  elevation. See `docs/design-system.md`.
+- New navigation: Home / Orders / Settings as tabs (nothing else).
+- Home: shop name, greeting, large "New order" CTA with next token, search entry, four
+  today tiles, recent orders.
+- Orders: debounced search by token / name / mobile plus All–Open–Closed filter.
+- Order details: 5-digit token hero, balance headline, clothes, payments, WhatsApp.
+- Indian currency formatting everywhere (`₹1,25,000`).
+- Brand assets regenerated in the locked palette (launcher icon and splash take effect at
+  the next native build; the in-app mark updates immediately).
+
+**New**
+- **UPI QR on the order screen** — `GET /orders/{id}/upi-qr` returns a forest QR for the
+  exact outstanding balance; `GET /orders/{id}/upi-link` powers "Open UPI app".
+- **Quick-fill amounts** — Full / ₹100 / ₹200 / ₹500 chips on the payment form.
+- **Payment notes** — optional 1–200 character note stored per payment
+  (migration `0004_payment_notes.sql`).
+- Close-order confirmation dialog; sign-out confirmation.
+
+**Unchanged contracts**
+- Token allocation, balance calculation, idempotency, closure rules, auth and shop
+  scoping are untouched; the redesign is presentation plus the additive UPI/notes fields.

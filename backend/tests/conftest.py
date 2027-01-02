@@ -31,10 +31,14 @@ class FakeRow:
     def first(self):
         return self.data if self.data else None
 
+    def scalar_one_or_none(self):
+        return self.data.get('order') if isinstance(self.data, dict) else None
+
 
 class FakeSession:
     def __init__(self, linked: bool = True) -> None:
         self.linked = linked
+        self.order = None
         self.rls_claims: list[str] = []
         self.rls_role_set = False
         self.shop = Shop(
@@ -67,6 +71,8 @@ class FakeSession:
         if "SET LOCAL ROLE" in sql:
             self.rls_role_set = True
             return FakeRow({})
+        if "FROM orders" in sql:
+            return FakeRow({'order': self.order})
         if "FROM shop_members" in sql:
             return FakeRow({"shop_id": SHOP_ID, "role": "owner"}) if self.linked else FakeRow({})
         raise AssertionError(f"Unexpected SQL in Phase 0 test: {sql}")
