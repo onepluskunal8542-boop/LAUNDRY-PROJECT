@@ -44,3 +44,17 @@ Bump `expo.version` for every native change — it drives both the store version
 - Keep `expo.version` strictly increasing; never reuse a version for a different native shell.
 - Roll back a bad OTA with `eas update:republish --branch preview --group <previous-group-id>`.
 - Back up the Android keystore (`eas credentials`) — losing it blocks all future updates to the installed app.
+
+## Version model after 1.1.0
+
+- `eas.json` uses `appVersionSource: "local"`; `app.json` holds `version: 1.1.0` and
+  `android.versionCode: 2`. `runtimeVersion` follows the app version, so this build's runtime
+  is `1.1.0`.
+- JS/UI changes → `./scripts/publish-update.sh "message"` (free, Android-only). The publish
+  script prints the runtime version it is targeting; a mismatch means the installed APK will
+  not receive the update.
+- Only a new native module, a native config change, or a Play Store upload requires a new
+  APK (`eas build -p android --profile preview`), which costs one of the 15 free monthly
+  Android builds.
+- The Expo access token is kept outside the repo at `~/.eas-config/expo-token` (mode 600,
+  never committed). Usage: `EXPO_TOKEN=$(cat ~/.eas-config/expo-token) ./scripts/publish-update.sh "…"`.

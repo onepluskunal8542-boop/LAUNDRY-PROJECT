@@ -69,3 +69,34 @@
 **Unchanged contracts**
 - Token allocation, balance calculation, idempotency, closure rules, auth and shop
   scoping are untouched; the redesign is presentation plus the additive UPI/notes fields.
+
+### 1.1.0 APK (final native build, 2027-01-02)
+
+Why a new APK was required: the owner asked for "upload your own UPI QR image", which needs
+the Android photo picker (`expo-image-picker`) — a native module that cannot be delivered by
+an over-the-air JavaScript update.
+
+| Field | Value |
+| --- | --- |
+| File | `release/laundydesk-1.1.0.apk` |
+| Size / SHA-256 | 99,409,261 bytes · `f3acf60cb138557eb96c2cbba33c3c08ecb03ab2bebcdbbcd9f28306faa6d1d7` |
+| Version / versionCode | 1.1.0 / 2 (runtimeVersion 1.1.0, policy `appVersion`) |
+| Package | `com.laundydesk.app` (same package → installs over 1.0.0, no uninstall needed) |
+| Signing | EAS remote keystore `Build Credentials XSm9qJev-3` — same keystore as 1.0.0 |
+| EAS build | `8d89985d-448f-46da-a8a4-80aae86f6001` (profile `preview`, ~16 min) |
+| Native check | `expo-image-picker` and `ExpoFontLoader` present in `classes.dex` |
+
+Also included in this build: forest-green launcher icon and splash (the previous artwork was
+navy), Inter fonts, the full redesign, UPI QR + quick-fill + payment notes, and the QR upload
+screen.
+
+Versioning change: `eas.json` now uses `appVersionSource: "local"`, so the version lives in
+`app.json` (`1.1.0`, `versionCode 2`) instead of on EAS's servers. Future JS-only changes keep
+going out as free OTA updates against runtimeVersion 1.1.0.
+
+### Previous OTA, still valid for the 1.0.0 install
+
+Update group `fd134011-21f7-4dc9-9b27-31e5e318a1e1` (branch `preview`, runtimeVersion 1.0.0,
+Android) carries the redesign to the already-installed 1.0.0 app. It includes the QR-upload UI,
+which detects the missing native picker and asks the owner to install the 1.1.0 build instead
+of crashing.

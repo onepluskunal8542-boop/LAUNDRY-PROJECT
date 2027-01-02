@@ -3,7 +3,7 @@
     "name": "LaundryDesk",
     "slug": "laundydesk",
     "scheme": "laundydesk",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
@@ -26,7 +26,8 @@
         "INTERNET"
       ],
       "edgeToEdgeEnabled": true,
-      "predictiveBackEnabled": true
+      "predictiveBackEnabled": true,
+      "versionCode": 2
     },
     "plugins": [
       "expo-router",

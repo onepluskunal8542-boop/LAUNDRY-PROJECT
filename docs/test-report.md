@@ -170,7 +170,14 @@ upi://pay?pa=shop%40upi&pn=Shivaay%20Laundry%20%26%20Dry%20Cleaners&am=750.00&cu
 i.e. the live shop name, the exact outstanding balance (₹750), INR and the token number —
 so any UPI app scans a correct, payable intent.
 
-## 6. Android bundle
+## 6. Release artefacts
+
+| Artefact | Status |
+| --- | --- |
+| OTA `fd134011-21f7-4dc9-9b27-31e5e318a1e1` (runtime 1.0.0, android) | published, verified via `eas update:list` |
+| APK 1.1.0 (`release/laundydesk-1.1.0.apk`) | built by EAS (`8d89985d-…`), versionCode 2, signed with the same keystore, image picker + fonts present in `classes.dex` |
+
+## 7. Android bundle
 
 `npx expo export --platform android` → success (`entry-*.hbc`, 4.8 MB), so the OTA bundle
 for runtimeVersion 1.0.0 builds cleanly. The custom Inter fonts need `expo-font`, which is
