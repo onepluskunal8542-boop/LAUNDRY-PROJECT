@@ -115,3 +115,23 @@ of crashing.
   `scripts/backup-data.sh`, `scripts/rollback-update.sh` (instant rollback to the embedded
   bundle or to a previous update group).
 - Published to runtime 1.1.0 (`bd1aee16…`) and runtime 1.0.0 (`c3ac88bb…`).
+
+### 1.1.1 APK — half the size (2027-01-02)
+
+The 1.1.0 APK (94.8 MiB) failed to install on the owner's phone after the download was
+interrupted; Android removed the old version and then rejected the incomplete file. Shipping a
+much smaller APK removes that failure mode.
+
+| Field | Value |
+| --- | --- |
+| File | `release/laundydesk-1.1.1.apk` |
+| Size / SHA-256 | 52,914,431 bytes (50.5 MiB) · `1c209dee63ff502a3eb732b698f5b18b1f318d09eb18679863b32cd1e080ad74` |
+| Version | 1.1.1, versionCode 3, runtimeVersion 1.1.1 |
+| Package / signing cert | `com.laundydesk.app` · SHA-256 `85 37 E4 E4 DB 53 FB D3 D0 2B 9C 47 11 9C 5B CC 23 6A F4 C0 84 2D 3F 5D 1C 23 DD 30 89 97 0A 81` (identical to 1.0.0 and 1.1.0 — updates install in place) |
+| ABIs | `arm64-v8a`, `armeabi-v7a` only (emulator x86/x86_64 natives removed: −44 MiB) |
+| Implementation | `mobile/plugins/with-phone-abis.js` (config plugin writing `reactNativeArchitectures`) |
+| EAS build | `8dbffae8-21ad-4b62-a1f7-63a4519d6e68` |
+| Verified | package, version, minSdk 24, signature, both ABIs, `expo-image-picker` and `ExpoFontLoader` present in `classes.dex` |
+
+Anything older than 1.1.1 (including 1.0.0) remains installable, and 1.1.1 supersedes them
+(higher versionCode). Future OTA updates target runtimeVersion 1.1.1.

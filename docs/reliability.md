@@ -61,6 +61,20 @@ What *can* be engineered, and is now engineered in LaundryDesk:
    `curl https://laundydesk-api.onrender.com/health` — if it is 200 the API is fine and the
    problem is the phone's network.
 
+## Install-time failures (2027-01-02 incident)
+
+A 94.8 MiB APK failed on the owner's phone: the package installer removed the previous version
+and then reported the downloaded file as unreadable. The APK itself was intact (same signing
+certificate as the installed app, versionCode 2 > 1 — proven by parsing both APKs), so the
+cause was an incomplete/truncated transfer on mobile data.
+
+Mitigations now in place:
+- APK reduced to **50.5 MiB** by shipping only phone ABIs (`plugins/with-phone-abis.js`).
+- Always verify the byte count before installing (see `docs/release-notes.md` for the exact
+  size and SHA-256 of each build).
+- Over-the-air updates carry only the JS bundle (a few MB at most), so this download happens
+  once per native change, not per release.
+
 ## Verification performed
 
 - Deliberate render failure injected into a route, exported and opened in a browser: the
