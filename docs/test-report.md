@@ -139,3 +139,22 @@ owner resets the shop for real use.
 - **Physical Android device testing of this redesign** — the OTA update must be opened by
   the owner on the installed 1.0.0 app to confirm the new UI on hardware.
 - Play Store submission.
+
+## 5. QR payload decoded from the shipped UI
+
+The QR in `docs/screenshots/redesign/10-order-detail-upi-qr.png` (rendered by the app,
+not by a test harness) decodes with OpenCV to:
+
+```
+upi://pay?pa=shop%40upi&pn=Shivaay%20Laundry%20%26%20Dry%20Cleaners&am=750.00&cu=INR&tn=Token%2000003
+```
+
+i.e. the live shop name, the exact outstanding balance (₹750), INR and the token number —
+so any UPI app scans a correct, payable intent.
+
+## 6. Android bundle
+
+`npx expo export --platform android` → success (`entry-*.hbc`, 4.8 MB), so the OTA bundle
+for runtimeVersion 1.0.0 builds cleanly. The custom Inter fonts need `expo-font`, which is
+already inside the installed APK (verified: `ExpoFontLoader` / `ExpoFontUtils` present in
+the packaged `classes.dex`), so loading them does not require a new APK.

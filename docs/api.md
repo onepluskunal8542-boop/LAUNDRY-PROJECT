@@ -38,6 +38,8 @@ Production has `/docs` disabled; use this document.
 | GET | `/orders/{id}` | Order detail with items, payments, balance |
 | GET | `/orders/{id}/receipt` | Server-built WhatsApp message + `wa_url` |
 | POST | `/orders/{id}/receipt-sent` | Owner-confirmed "receipt sent" (204) |
+| GET | `/orders/{id}/upi-qr` | PNG UPI QR for the outstanding balance (`image/png`, `Cache-Control: no-store`) |
+| GET | `/orders/{id}/upi-link` | Raw UPI intent: `{ payload, shop_name, upi_id }` |
 | POST | `/orders/{id}/payments` | Record cash/UPI payment (requires `Idempotency-Key`) |
 | POST | `/orders/{id}/close` | Close order (zero balance required, idempotent) |
 | GET | `/dashboard` | Open/closed counts, outstanding, today's collections |
@@ -64,16 +66,29 @@ Response `201` includes `token_number`, `token_display` (`"00001"`), `remaining_
 
 ### POST /orders/{id}/payments
 ```json
-{ "amount": "500.00", "method": "UPI" }
+{ "amount": "500.00", "method": "UPI", "note": "Paid by customer's brother" }
 ```
-Requires `Idempotency-Key`. Rejects overpayment, zero/negative amounts, and payments on a closed order.
+Requires `Idempotency-Key`. `note` is optional, 1–200 characters after trimming.
+Rejects overpayment, zero/negative amounts, and payments on a closed order.
+
+### GET /orders/{id}/upi-qr and /orders/{id}/upi-link
+Both build the intent server-side so the amount can never be stale on the client:
+
+```
+upi://pay?pa=shop%40upi&pn=Shivaay%20Laundry%20%26%20Dry%20Cleaners&am=750.00&cu=INR&tn=Token%2000003
+```
+
+- `am` is the current server-calculated balance (omitted when ₹0).
+- `409 UPI_NOT_CONFIGURED` when the shop has no UPI ID in settings.
+- No payment gateway is involved: the owner still records the payment manually after
+  seeing it land.
 
 ### POST /orders/{id}/close
 Requires zero balance. Repeat calls return the same closed order. `closed_at` is set once.
 
 ## What is intentionally absent
 - Public registration, multi-user roles, branches, subscriptions
-- Payment gateway integration (UPI is manual confirmation only)
+- Payment gateway integration (the UPI QR is a standard intent; confirmation stays manual)
 - WhatsApp send/delivery status (click-to-chat only)
 - Delete/edit of orders or payments
 - Offline queuing of financial writes

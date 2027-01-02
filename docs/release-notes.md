@@ -39,7 +39,7 @@
 - Delivered over-the-air on the `preview` channel (runtimeVersion 1.0.0) — no reinstall required.
 - Root cause of why it passed earlier verification: the web build uses DOM events, so the browser walkthrough exercised a different code path than the phone.
 
-### 1.1.0 redesign (OTA, runtimeVersion 1.0.0, `preview` channel)
+### 1.0.0 UI redesign update (OTA, runtimeVersion 1.0.0, `preview` channel)
 
 **Design**
 - Complete visual rebuild on the locked palette (forest `#173F35` / ivory `#F7F5EF` /
