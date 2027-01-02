@@ -66,10 +66,13 @@ export function Field<T extends FieldValues>(props: FieldProps<T>) {
             <TextInput
               {...shared}
               {...field}
+              // React Native emits `onChangeText` (a plain string); react-hook-form's
+              // generic `onChange` expects a DOM-style event, so the typed text never
+              // reached form state on Android/iOS and the field appeared to stay empty.
+              onChangeText={(text) => field.onChange(text)}
               value={typeof field.value === 'string' ? field.value : ''}
-              onBlur={(event) => {
+              onBlur={() => {
                 field.onBlur();
-                shared.onBlur?.(event);
               }}
               style={inputStyle(error)}
             />
