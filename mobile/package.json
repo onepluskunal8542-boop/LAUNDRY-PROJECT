@@ -43,6 +43,7 @@
   "devDependencies": {
     "@types/node": "^22.19.0",
     "@types/react": "~19.3.0",
+    "eas-cli": "^28.5.0",
     "tsx": "4.20.6",
     "typescript": "~6.0.3"
   }
