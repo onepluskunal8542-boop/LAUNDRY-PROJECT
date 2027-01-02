@@ -130,3 +130,15 @@ Supporting change: session storage moved to `services/secureStorage.ts` (native,
 Also corrected: backend CORS allowlist now includes the local review origins (`render.yaml`), redeployed automatically.
 
 **Scope reminder:** these four screens are the full Phase 0 surface. Order creation, token preview, search, payments, closure, WhatsApp receipt and dashboard screens do **not exist yet** — they belong to Phases 1–4 and will be built after owner approval.
+
+## Defect found and fixed after first install attempt
+
+**Symptom (owner, on device):** "Unable to load — No internet connection" after signing in.
+
+**Root cause:** EAS uploads the repository using `.gitignore` rules, and `mobile/.env` is intentionally git-ignored. The first APK therefore shipped with **no** `EXPO_PUBLIC_*` values (verified by extracting `assets/index.android.bundle` and finding no API URL, no Supabase URL, no anon key). The app had no backend address, so every request failed and surfaced as a network error.
+
+**Fix:** public runtime values moved to EAS environment variables (`eas env:create`, visibility `plaintext`) for both `preview` and `production`. Rebuild `33441947-0be2-4fc4-b601-8e2e5b8e7e95` **FINISHED**, and the new bundle was verified to contain `laundydesk-api.onrender.com`, the Supabase URL and the anon key — and to contain **no** `service_role` string.
+
+**Prevention:** `scripts/check-env.mjs` runs as the `eas-build-post-install` hook and fails the build when required public config is missing or still a placeholder. Verified both ways locally (exit 1 without env, exit 0 with env).
+
+New artifact: `release/laundydesk-0.1.0-preview.apk` (92 MB), SHA-256 `45ea499c…c280b21`.
