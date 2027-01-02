@@ -13,7 +13,9 @@
       "resizeMode": "contain",
       "backgroundColor": "#142B4F"
     },
-    "assetBundlePatterns": ["**/*"],
+    "assetBundlePatterns": [
+      "**/*"
+    ],
     "android": {
       "package": "com.laundydesk.app",
       "versionCode": 1,
@@ -21,7 +23,9 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#142B4F"
       },
-      "permissions": ["INTERNET"],
+      "permissions": [
+        "INTERNET"
+      ],
       "edgeToEdgeEnabled": true,
       "predictiveBackEnabled": true
     },
@@ -32,6 +36,17 @@
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "0bb2495b-39cf-4a64-b740-646274d93935"
+      }
+    },
+    "owner": "kunal1622"
   }
 }

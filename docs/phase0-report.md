@@ -85,3 +85,29 @@ Owner supplied Supabase and GitHub access; the following is now **actually provi
 | Secrets handling | `backend/.env` and `mobile/.env` are git-ignored and untracked; the service-role key is never used at runtime by the API |
 
 Remaining in this step: backend must be reachable over public HTTPS (Render deploy in progress), then the app must be built and the API URL wired into `mobile/.env`.
+
+## Addendum 2 — Hosted backend and signed APK (verified)
+
+### Hosted backend (Render, free plan)
+- URL: `https://laundydesk-api.onrender.com` (region Frankfurt, root `backend/`, `uvicorn`, health check `/health`, `render.yaml` blueprint)
+- `GET /health` → **200** `{"status":"ok","database":"ok"}` (live Supabase Postgres)
+- Real Supabase password grant → `GET /me` → **200** with shop `Shivaay Laundry & Dry Cleaners`, `role: owner`
+- Unauthenticated → **401** `MISSING_TOKEN`; tampered JWT → **401** `INVALID_TOKEN`
+- Free instance sleeps after ~15 min idle (30–50 s cold start) — upgrade to Starter before daily shop use.
+
+### Signed APK (EAS Build)
+- Expo account `kunal1622`, project `@kunal1622/laundydesk` (`projectId 0bb2495b-39cf-4a64-b740-646274d93935`)
+- Build: `d9cd9338-15c7-4e1c-879e-c78c93ae423d`, profile `preview`, **status FINISHED**
+- Artifact: `https://expo.dev/artifacts/eas/96_gQTvMmSnLcu0o2Zf6aVEA25bLy3t5w_S7WY-dDaM.apk` (local copy `release/laundydesk-0.1.0-preview.apk`, 92 MB)
+- SHA-256: `88664280715dc35a4b428e051f49b2f357c338546acbed6d87de4256abf07edc`
+- Verified with androguard: package `com.laundydesk.app`, versionName `0.1.0`, versionCode `1`, minSdk 24, targetSdk 36, **APK Signature Scheme v2 signature present**, signer certificate SHA-256 `8537e4e4db53fbd3d02b9c47119c5bcc236af4c0842d3f5d1c23dd3089970a81`, valid to 2054-05-20
+- Keystore is EAS-managed (generated during this build) — back it up via `eas credentials` before relying on app updates.
+- `eas.json` corrected: unsupported `nodeVersion` keys removed (EAS schema validation error).
+
+### Updated environment
+`mobile/.env` → `EXPO_PUBLIC_API_BASE_URL=https://laundydesk-api.onrender.com` (git-ignored). Mobile typecheck PASS, 7 unit tests PASS after the change.
+
+### Still not performed (honest status)
+- Installation on a physical Android device — **not performed**; owner accepted device testing as pending.
+- No Play Store publishing (internal-distribution APK only).
+- Phase 1 order lifecycle features remain unimplemented by design.
