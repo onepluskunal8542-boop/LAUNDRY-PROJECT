@@ -5,6 +5,7 @@ import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Field } from '@/components/Field';
+import { UpiQrCard } from '@/components/UpiQrCard';
 import { Screen } from '@/components/Screen';
 import { Banner, ErrorView, LoadingView } from '@/components/StateViews';
 import { colors, spacing, typography } from '@/constants/theme';
@@ -102,9 +103,11 @@ export default function SettingsScreen() {
               placeholder="shivaay@upi"
               editable={!mutation.isPending}
               autoCapitalize="none"
-              hint="Leave empty to hide the UPI QR on order screens."
+              hint="Used to build a per-order QR with the exact balance. Optional if you upload your own QR below."
             />
           </Card>
+
+          <UpiQrCard settings={me.data.settings} />
 
           <Card style={styles.card}>
             <Text style={styles.cardTitle}>WhatsApp receipt</Text>

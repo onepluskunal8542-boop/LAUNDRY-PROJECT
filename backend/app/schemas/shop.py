@@ -2,7 +2,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class ShopOut(BaseModel):
@@ -22,6 +22,14 @@ class ShopSettingsOut(BaseModel):
     upi_qr_storage_path: str | None
     token_max: int
     updated_at: datetime
+    has_upi_qr_image: bool = False
+
+
+class UpiQrUploadIn(BaseModel):
+    """Base64 image so the API stays JSON-only (no multipart dependency)."""
+
+    image_base64: str = Field(min_length=32, max_length=1_400_000)
+    mime: str = Field(default="image/png", max_length=40)
 
 
 class MeResponse(BaseModel):

@@ -33,24 +33,57 @@ def _payload(upi_id: str, payee_name: str, amount: Decimal | None, reference: st
     return f"{UPI_SCHEME_PREFIX}?{'&'.join(parts)}"
 
 
-def upi_qr_request(db: Session, auth: AuthContext, order_id) -> tuple[str, str, str]:
-    """Return (upi_payload, shop_name, upi_id) for the given order."""
-    settings = db.get(ShopSettings, auth.shop_id)
-    shop = db.get(Shop, auth.shop_id)
+def _load_order(db: Session, auth: AuthContext, order_id):
     order = db.execute(select(Order).where(Order.id == order_id, Order.shop_id == auth.shop_id)).scalar_one_or_none()
     if order is None:
         raise ApiError(404, "ORDER_NOT_FOUND", "Order not found.")
+    return order
+
+
+def upi_link(db: Session, auth: AuthContext, order_id) -> dict:
+    """The UPI intent for this order plus where the QR image comes from.
+
+    `source` is `uploaded` when the owner stored their own QR image (the amount is then
+    not embedded in the QR), or `generated` when we build a per-order intent that carries
+    the exact outstanding balance.
+    """
+    settings = db.get(ShopSettings, auth.shop_id)
+    shop = db.get(Shop, auth.shop_id)
+    _load_order(db, auth, order_id)
     if settings is None or shop is None:
         raise ApiError(404, "SHOP_NOT_FOUND", "Shop configuration is incomplete.")
-    if not settings.upi_id:
-        raise ApiError(409, "UPI_NOT_CONFIGURED", "Add your UPI ID in Settings to show a payment QR code.")
 
     from .order import get_order
 
     order_out = get_order(db, auth, order_id)
     balance = Decimal(order_out.remaining_balance)
-    payload = _payload(settings.upi_id, shop.name, balance, f"Token {order_out.token_display}")
-    return payload, shop.name, settings.upi_id
+    payload = None
+    if settings.upi_id:
+        payload = _payload(settings.upi_id, shop.name, balance, f"Token {order_out.token_display}")
+
+    return {
+        "payload": payload,
+        "shop_name": shop.name,
+        "upi_id": settings.upi_id,
+        "source": "uploaded" if settings.upi_qr_image else "generated",
+        "amount": f"{balance:.2f}",
+    }
+
+
+def order_qr_image(db: Session, auth: AuthContext, order_id) -> tuple[bytes, str, str]:
+    """(image bytes, mime type, source) for the order's UPI QR."""
+    settings = db.get(ShopSettings, auth.shop_id)
+    if settings is None:
+        raise ApiError(404, "SHOP_NOT_FOUND", "Shop configuration is incomplete.")
+    _load_order(db, auth, order_id)
+
+    if settings.upi_qr_image:
+        return bytes(settings.upi_qr_image), settings.upi_qr_image_mime or "image/png", "uploaded"
+
+    link = upi_link(db, auth, order_id)
+    if not link["payload"]:
+        raise ApiError(409, "UPI_NOT_CONFIGURED", "Add your UPI ID or upload your QR image in Settings.")
+    return render_qr_png(link["payload"]), "image/png", "generated"
 
 
 def render_qr_png(payload: str) -> bytes:

@@ -26,7 +26,7 @@ export class ApiClientError extends Error {
 }
 
 interface RequestOptions {
-  method?: 'GET' | 'POST' | 'PATCH';
+  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
   body?: unknown;
   idempotencyKey?: string;
 }
@@ -157,11 +157,11 @@ export function getUpiLink(orderId: string): Promise<UpiLink> {
 }
 
 /**
- * Fetches the server-rendered UPI QR PNG with the owner's auth header and
- * returns a data URI. Doing it this way (instead of an <Image headers> trick)
- * keeps working on Android, iOS and web, and never caches a stale amount.
+ * Fetches an authenticated image endpoint and returns a data URI. Doing it this way
+ * (instead of an <Image headers> trick) keeps working on Android, iOS and web, and
+ * never caches a stale amount.
  */
-export async function getUpiQrDataUri(orderId: string): Promise<string> {
+async function authedImageDataUri(path: string): Promise<string> {
   if (!config.isApiConfigured) {
     throw new ApiClientError('API_NOT_CONFIGURED', 'API endpoint is not configured.', 0);
   }
@@ -174,7 +174,7 @@ export async function getUpiQrDataUri(orderId: string): Promise<string> {
 
   let response: Response;
   try {
-    response = await fetch(`${config.apiBaseUrl}/orders/${orderId}/upi-qr`, {
+    response = await fetch(`${config.apiBaseUrl}${path}`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: 'no-store',
     });
@@ -197,6 +197,27 @@ export async function getUpiQrDataUri(orderId: string): Promise<string> {
   }
   const bytes = new Uint8Array(await response.arrayBuffer());
   return `data:image/png;base64,${bytesToBase64(bytes)}`;
+}
+
+/** QR for a specific order: the owner's uploaded image, else one generated for its balance. */
+export function getUpiQrDataUri(orderId: string): Promise<string> {
+  return authedImageDataUri(`/orders/${orderId}/upi-qr`);
+}
+
+/** The shop's uploaded UPI QR image (used for the Settings preview). */
+export function getShopUpiQrDataUri(): Promise<string> {
+  return authedImageDataUri('/settings/upi-qr-image');
+}
+
+export function uploadUpiQrImage(imageBase64: string, mime: string): Promise<MeResponse> {
+  return apiFetch<MeResponse>('/settings/upi-qr-image', {
+    method: 'POST',
+    body: { image_base64: imageBase64, mime },
+  });
+}
+
+export function deleteUpiQrImage(): Promise<void> {
+  return apiFetch<void>('/settings/upi-qr-image', { method: 'DELETE' });
 }
 
 export function closeOrder(orderId: string): Promise<Order> {

@@ -20,10 +20,17 @@ def test_upi_link_404s_for_an_order_outside_the_shop(client, auth_headers):
     assert response.json()["error"]["code"] == "ORDER_NOT_FOUND"
 
 
-def test_upi_link_409s_when_shop_has_no_upi_id(client, auth_headers, fake_session):
-    # The Phase 0 fixture shop has upi_id = None but an existing order row.
+def test_upi_qr_409s_when_there_is_neither_upi_id_nor_uploaded_image(client, auth_headers, fake_session, monkeypatch):
+    """No uploaded image and no UPI ID → the app is told to configure one instead of 500ing."""
+    from app.services import upi_qr as upi_qr_service
+
     fake_session.order = object()
-    response = client.get(f"/orders/{ORDER_ID}/upi-link", headers=auth_headers)
+    monkeypatch.setattr(
+        upi_qr_service,
+        "upi_link",
+        lambda db, auth, order_id: {"payload": None, "shop_name": "Shop", "upi_id": None, "source": "generated", "amount": "0.00"},
+    )
+    response = client.get(f"/orders/{ORDER_ID}/upi-qr", headers=auth_headers)
     assert response.status_code == 409
     assert response.json()["error"]["code"] == "UPI_NOT_CONFIGURED"
 

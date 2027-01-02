@@ -1,14 +1,15 @@
 """Shop settings endpoints (configurable branding and UPI, never hardcoded)."""
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response, status
 from sqlalchemy.orm import Session
 
 from ..core.db import get_db
 from ..dependencies.auth import AuthContext, get_auth_context
 from ..schemas.order import SettingsUpdateIn
-from ..schemas.shop import MeResponse
-from ..services import orders_query, shop as shop_service
+from ..schemas.shop import MeResponse, UpiQrUploadIn
+from ..services import orders_query, shop as shop_service, upi_qr_image
 
 router = APIRouter(tags=["settings"])
+
 
 
 @router.get("/settings", response_model=MeResponse)
@@ -24,3 +25,31 @@ def update_settings(
     auth: AuthContext = Depends(get_auth_context),
 ) -> MeResponse:
     return orders_query.update_settings(db, auth, payload)
+
+
+@router.post("/settings/upi-qr-image", response_model=MeResponse)
+def upload_upi_qr_image(
+    payload: UpiQrUploadIn,
+    db: Session = Depends(get_db),
+    auth: AuthContext = Depends(get_auth_context),
+) -> MeResponse:
+    """Store the owner's own UPI QR image (base64 JSON, re-encoded to PNG server-side)."""
+    settings = upi_qr_image.save_image(db, auth, payload.image_base64, payload.mime)
+    return shop_service.to_me(db, auth, settings)
+
+
+@router.get("/settings/upi-qr-image")
+def read_upi_qr_image(
+    db: Session = Depends(get_db),
+    auth: AuthContext = Depends(get_auth_context),
+):
+    data, mime = upi_qr_image.read_image(db, auth)
+    return Response(content=data, media_type=mime, headers={"Cache-Control": "no-store"})
+
+
+@router.delete("/settings/upi-qr-image", status_code=status.HTTP_204_NO_CONTENT)
+def delete_upi_qr_image(
+    db: Session = Depends(get_db),
+    auth: AuthContext = Depends(get_auth_context),
+) -> None:
+    upi_qr_image.delete_image(db, auth)

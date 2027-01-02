@@ -218,4 +218,6 @@ def update_settings(db: Session, auth: AuthContext, payload: SettingsUpdateIn) -
 
     db.commit()
     logger.info("settings_updated", extra={"shop_id": str(auth.shop_id)})
-    return MeResponse(shop=shop, settings=settings, role=auth.role)
+    from . import shop as shop_service
+
+    return shop_service.to_me(db, auth, settings, shop=shop)

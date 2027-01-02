@@ -15,6 +15,8 @@ export interface ShopSettings {
   upi_qr_storage_path: string | null;
   token_max: number;
   updated_at: string;
+  /** True when the owner uploaded their own UPI QR image (see Settings). */
+  has_upi_qr_image?: boolean;
 }
 
 export interface MeResponse {
@@ -107,9 +109,13 @@ export interface Receipt {
 }
 
 export interface UpiLink {
-  payload: string;
+  /** null when the shop has no UPI ID (e.g. it only uses an uploaded QR image). */
+  payload: string | null;
   shop_name: string;
-  upi_id: string;
+  upi_id: string | null;
+  /** 'uploaded' = the owner's own QR image, 'generated' = one made for this order. */
+  source: 'uploaded' | 'generated';
+  amount: string;
 }
 
 export interface Dashboard {

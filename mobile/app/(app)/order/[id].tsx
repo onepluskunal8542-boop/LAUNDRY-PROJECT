@@ -267,13 +267,24 @@ export default function OrderDetailScreen() {
             <View style={styles.qrSide}>
               <Text style={styles.qrAmount}>{formatINR(order.remaining_balance)}</Text>
               <Text style={styles.qrHint}>
-                {upiLink.data ? `Scan with any UPI app · ${upiLink.data.upi_id}` : 'Preparing QR…'}
+                {!upiLink.data
+                  ? 'Preparing QR…'
+                  : upiLink.data.source === 'uploaded'
+                    ? 'Your own QR · scan with any UPI app'
+                    : `Scan with any UPI app · ${upiLink.data.upi_id}`}
               </Text>
-              <Button label="Open UPI app" variant="secondary" onPress={() => void openUpiApp()} disabled={!upiLink.data} />
+              <Button
+                label="Open UPI app"
+                variant="secondary"
+                onPress={() => void openUpiApp()}
+                disabled={!upiLink.data?.payload}
+              />
             </View>
           </View>
           <Text style={styles.metaText}>
-            The customer pays in their own UPI app. Record the payment below once you see the confirmation.
+            {upiLink.data?.source === 'uploaded'
+              ? 'This is the QR image you uploaded. The customer pays the amount shown; record it below once you see it land.'
+              : 'The QR already carries this balance. The customer confirms in their UPI app, then you record the payment below.'}
           </Text>
         </Card>
       ) : null}

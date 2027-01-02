@@ -103,12 +103,12 @@ def read_upi_qr(
     db: Session = Depends(get_db),
     auth: AuthContext = Depends(get_auth_context),
 ) -> Response:
-    """PNG QR encoding a UPI intent for this order's outstanding balance."""
-    payload, _, _ = upi_qr.upi_qr_request(db, auth, order_id)
+    """QR image for this order: the owner's uploaded QR, else one generated per order."""
+    data, mime, source = upi_qr.order_qr_image(db, auth, order_id)
     return Response(
-        content=upi_qr.render_qr_png(payload),
-        media_type="image/png",
-        headers={"Cache-Control": "no-store"},
+        content=data,
+        media_type=mime,
+        headers={"Cache-Control": "no-store", "X-QR-Source": source},
     )
 
 
@@ -118,9 +118,8 @@ def read_upi_link(
     db: Session = Depends(get_db),
     auth: AuthContext = Depends(get_auth_context),
 ) -> dict:
-    """The raw UPI intent string, so the app can offer a 'Pay with UPI app' button."""
-    payload, shop_name, upi_id = upi_qr.upi_qr_request(db, auth, order_id)
-    return {"payload": payload, "shop_name": shop_name, "upi_id": upi_id}
+    """The raw UPI intent (when a UPI ID exists) plus the QR source, for the pay button."""
+    return upi_qr.upi_link(db, auth, order_id)
 
 
 @router.post("/orders/{order_id}/payments", response_model=OrderOut, status_code=status.HTTP_201_CREATED)
