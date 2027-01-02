@@ -84,6 +84,7 @@ Amounts always render through `formatINR()` — Indian lakh grouping, `₹1,25,0
 | `TokenBadge` | `small` (gold pill in lists) and `large` (forest hero with gold rule) |
 | `OrderRow` | Token · name · amount · date · OPEN/PAID/CLOSED pill |
 | `ConfirmDialog` | Blocks on `Modal`, used before closing an order and signing out |
+| `UpiQrCard` | Upload the bank/app QR image, preview it, remove it; states USing your image vs using your UPI ID |
 | `Banner` | info / success / warning / error, dismissible |
 | `EmptyView` / `ErrorView` / `LoadingView` | Explicit states — a screen is never silent |
 | `BrandMark` | Monogram + wordmark drawn with primitives (no image dependency) |
@@ -112,8 +113,9 @@ clothes list, **Collect by UPI** card (server-rendered forest QR for the exact b
 200-char note), payment history with notes, WhatsApp receipt, and "Close order" enabled
 only at zero balance behind a confirmation dialog.
 
-**Settings** — shop name, UPI ID, receipt header/footer, save, signed-in account, sign out
-(with confirmation), version footnote.
+**Settings** — shop name, UPI ID, **Your own UPI QR** (upload / preview / replace / remove,
+with the photo picker loaded lazily so older installs never crash), receipt header/footer,
+save, signed-in account, sign out (with confirmation), version footnote.
 
 ## 8. Interaction rules
 

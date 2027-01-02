@@ -21,7 +21,8 @@ test('settings can upload the owner\'s own UPI QR image', () => {
   assert.match(api, /\/settings\/upi-qr-image/);
   assert.match(api, /uploadUpiQrImage/);
   assert.match(api, /deleteUpiQrImage/);
-  assert.match(card, /expo-image-picker/);
+  // The picker must be imported lazily so an older installed APK does not crash.
+  assert.match(card, /await import\('expo-image-picker'\)/);
   assert.match(card, /launchImageLibraryAsync/);
   assert.match(card, /Remove uploaded QR/);
   // The order screen must respect which QR is in use.

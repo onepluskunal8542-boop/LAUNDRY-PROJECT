@@ -134,10 +134,28 @@ Verification data to clean up before launch: orders 00001–00003 are verificati
 (00003 is named "Verification Order"); they can stay closed or be removed when the
 owner resets the shop for real use.
 
-## 4. Not performed
+## 4. Owner-uploaded UPI QR (added on request)
 
-- **Physical Android device testing of this redesign** — the OTA update must be opened by
-  the owner on the installed 1.0.0 app to confirm the new UI on hardware.
+- Migration `0005_uploaded_upi_qr.sql` applied to the live database (`upi_qr_image bytea`,
+  `upi_qr_image_mime`, `upi_qr_image_updated_at`, size check ≤256 KB).
+- Verified against the live API: upload → `has_upi_qr_image: true`; `GET /orders/{id}/upi-qr`
+  returned the uploaded PNG (`X-QR-Source: uploaded`); `DELETE` → 204 and the endpoint went
+  back to a generated QR (`X-QR-Source: generated`); a non-image upload was rejected with
+  `400 INVALID_IMAGE`.
+- The uploaded image round-trips intact: OpenCV decodes it to the original intent
+  (`upi://pay?pa=shivaaylaundry%40okhdfcbank&pn=SHIVAAY%20LAUNDRY&cu=INR`).
+- UI verified in the browser (screenshots 16–18): empty state, upload, saved banner,
+  preview thumbnail, and the order screen showing the uploaded QR with
+  "Your own QR · scan with any UPI app".
+- Backend suite now **28 passed**, mobile **20 passed**, typecheck clean.
+
+## 5. Not performed
+
+- **Physical Android device testing of this redesign** — the update must be opened by the
+  owner on the installed app to confirm the new UI on hardware.
+- **QR upload on a real phone**: the photo picker is a native module that is not inside the
+  installed 1.0.0 APK, so it needs the new build (JS keeps working; the button explains it).
+- Splash screen and launcher icon show the new forest-green artwork only after that build.
 - Play Store submission.
 
 ## 5. QR payload decoded from the shipped UI

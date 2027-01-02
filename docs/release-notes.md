@@ -55,6 +55,10 @@
   the next native build; the in-app mark updates immediately).
 
 **New**
+- **Your own UPI QR image** — Settings → "Your own UPI QR" lets the owner upload the QR
+  their bank / GPay / PhonePe / Paytm already gives them (PNG or JPEG ≤700 KB). Orders then
+  show that image; the amount is displayed beside it. "Remove uploaded QR" goes back to a
+  generated code. Needs the new build because the photo picker is native.
 - **UPI QR on the order screen** — `GET /orders/{id}/upi-qr` returns a forest QR for the
   exact outstanding balance; `GET /orders/{id}/upi-link` powers "Open UPI app".
 - **Quick-fill amounts** — Full / ₹100 / ₹200 / ₹500 chips on the payment form.

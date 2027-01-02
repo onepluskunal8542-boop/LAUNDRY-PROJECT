@@ -39,7 +39,10 @@ Production has `/docs` disabled; use this document.
 | GET | `/orders/{id}/receipt` | Server-built WhatsApp message + `wa_url` |
 | POST | `/orders/{id}/receipt-sent` | Owner-confirmed "receipt sent" (204) |
 | GET | `/orders/{id}/upi-qr` | PNG UPI QR for the outstanding balance (`image/png`, `Cache-Control: no-store`) |
-| GET | `/orders/{id}/upi-link` | Raw UPI intent: `{ payload, shop_name, upi_id }` |
+| GET | `/orders/{id}/upi-link` | `{ payload, shop_name, upi_id, source, amount }` (`payload` is `null` without a UPI ID) |
+| POST | `/settings/upi-qr-image` | Store the owner's own QR image (base64 JSON, re-encoded to PNG ≤256 KB) |
+| GET | `/settings/upi-qr-image` | The uploaded QR image (PNG, 404 when none) |
+| DELETE | `/settings/upi-qr-image` | Remove the uploaded QR image (204) |
 | POST | `/orders/{id}/payments` | Record cash/UPI payment (requires `Idempotency-Key`) |
 | POST | `/orders/{id}/close` | Close order (zero balance required, idempotent) |
 | GET | `/dashboard` | Open/closed counts, outstanding, today's collections |
@@ -72,14 +75,20 @@ Requires `Idempotency-Key`. `note` is optional, 1–200 characters after trimmin
 Rejects overpayment, zero/negative amounts, and payments on a closed order.
 
 ### GET /orders/{id}/upi-qr and /orders/{id}/upi-link
-Both build the intent server-side so the amount can never be stale on the client:
+The QR endpoint returns the owner's **uploaded** image when one exists (header
+`X-QR-Source: uploaded`), otherwise a QR generated from the UPI ID with the exact balance
+(`X-QR-Source: generated`). Nothing is ever cached (`Cache-Control: no-store`).
+
+Generated intents look like:
 
 ```
 upi://pay?pa=shop%40upi&pn=Shivaay%20Laundry%20%26%20Dry%20Cleaners&am=750.00&cu=INR&tn=Token%2000003
 ```
 
 - `am` is the current server-calculated balance (omitted when ₹0).
-- `409 UPI_NOT_CONFIGURED` when the shop has no UPI ID in settings.
+- `409 UPI_NOT_CONFIGURED` when the shop has neither a UPI ID nor an uploaded QR image.
+- Uploaded images are capped at 700 KB on the wire, re-encoded to PNG, downscaled to
+  ≤1024px and rejected unless they decode as a real image (`INVALID_IMAGE`).
 - No payment gateway is involved: the owner still records the payment manually after
   seeing it land.
 

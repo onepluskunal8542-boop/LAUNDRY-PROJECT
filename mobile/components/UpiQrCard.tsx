@@ -1,6 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Image, Platform, StyleSheet, Text, View } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
+import type * as ImagePickerModule from 'expo-image-picker';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
@@ -67,6 +67,18 @@ export function UpiQrCard({ settings }: { settings: ShopSettings }) {
     setBanner(null);
     setPicking(true);
     try {
+      // Loaded lazily on purpose: the photo picker is native. An app installed before this
+      // screen existed keeps working (the button explains that an app update is needed).
+      let ImagePicker: typeof ImagePickerModule;
+      try {
+        ImagePicker = await import('expo-image-picker');
+      } catch {
+        setBanner({
+          tone: 'error',
+          message: 'QR upload needs the latest LaundryDesk app version. Install the new build and try again.',
+        });
+        return;
+      }
       if (Platform.OS !== 'web') {
         const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (!permission.granted) {
