@@ -82,6 +82,9 @@ def record_payment(
                 note=(payload.note.strip() or None) if payload.note else None,
                 idempotency_key=key,
                 recorded_by=auth.user_id,
+                confirmed_by=auth.user_id,
+                payment_status="PAID",
+                transaction_reference=(payload.transaction_reference or "").strip() or None,
             )
         )
         db.commit()
@@ -124,6 +127,7 @@ def close_order(db: Session, auth: AuthContext, order_id: UUID) -> OrderOut:
 
         order.status = "CLOSED"
         order.closed_at = datetime.now(timezone.utc)
+        order.closed_by = auth.user_id
         db.commit()
     except ApiError:
         db.rollback()

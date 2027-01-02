@@ -18,6 +18,7 @@ export default function AppLayout() {
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="new-order" options={{ presentation: 'card' }} />
       <Stack.Screen name="order/[id]" options={{ presentation: 'card' }} />
+      <Stack.Screen name="pay/[id]" options={{ presentation: 'card' }} />
     </Stack>
   );
 }

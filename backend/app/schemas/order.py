@@ -98,6 +98,9 @@ class PaymentOut(BaseModel):
     amount: Decimal
     method: str
     note: str | None = None
+    payment_status: str | None = None
+    confirmed_by: UUID | None = None
+    transaction_reference: str | None = None
     created_at: datetime
 
 
@@ -112,6 +115,7 @@ class OrderOut(BaseModel):
     received_at: datetime
     expected_delivery_date: date
     closed_at: datetime | None
+    closed_by: UUID | None = None
     receipt_sent_at: datetime | None
     notes: str | None
     customer: CustomerOut
@@ -129,6 +133,7 @@ class PaymentCreateIn(BaseModel):
     amount: Money
     method: Literal["CASH", "UPI"]
     note: str | None = Field(default=None, max_length=200)
+    transaction_reference: str | None = Field(default=None, max_length=60)
 
     @field_validator("amount")
     @classmethod
@@ -163,6 +168,7 @@ class ReceiptOut(BaseModel):
     message: str
     wa_url: str
     phone_e164: str
+    template: Literal["order", "delivery"] = "order"
 
 
 class DashboardOut(BaseModel):
@@ -176,6 +182,7 @@ class DashboardOut(BaseModel):
 
 class SettingsUpdateIn(BaseModel):
     shop_name: str | None = Field(default=None, min_length=1, max_length=120)
+    business_contact: str | None = Field(default=None, max_length=160)
     receipt_header: str | None = Field(default=None, min_length=1, max_length=200)
     receipt_footer: str | None = Field(default=None, min_length=1, max_length=300)
     upi_id: str | None = Field(default=None, max_length=120)

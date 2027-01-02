@@ -12,6 +12,7 @@ class ShopOut(BaseModel):
     slug: str
     currency: str
     timezone: str
+    business_contact: str | None = None
 
 
 class ShopSettingsOut(BaseModel):

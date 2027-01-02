@@ -135,3 +135,41 @@ much smaller APK removes that failure mode.
 
 Anything older than 1.1.1 (including 1.0.0) remains installable, and 1.1.1 supersedes them
 (higher versionCode). Future OTA updates target runtimeVersion 1.1.1.
+
+## 1.1.2 — Payment window and WhatsApp templates (2027-01-02, OTA)
+
+Runtime 1.1.1 · delivered as an over-the-air update to the installed APK (no rebuild, no download).
+
+**New — payment window (Part 6 of the SaaS brief)**
+- Dedicated *Collect payment* screen reached from the order: token, customer, total, previously
+  received and a large **outstanding** figure, then exactly two choices — **CASH** and **UPI**.
+- CASH: amount pre-filled with the balance, quick-fill chips, then **CONFIRM CASH RECEIVED**.
+- UPI: the shop's QR rendered at 288 px, square, never cropped or stretched, with white padding,
+  the exact amount underneath, "SCAN THE QR CODE TO COMPLETE YOUR PAYMENT" and
+  **VERIFY PAYMENT RECEIVED** behind a confirmation dialog.
+- Missing QR shows "UPI QR code has not been configured. Please contact the shop owner."
+- Selecting a method or showing the QR never marks anything paid: the balance moves only after
+  the server confirms the payment row. Repeated taps reuse one idempotency key.
+- When the balance reaches ₹0 the same screen offers **Close order & mark as delivered** and then
+  **Share delivery confirmation on WhatsApp**.
+
+**New — WhatsApp templates (Parts 11 and 12)**
+- Template A (new-order receipt) is now rendered server-side with the exact copy: token #, order
+  date, item lines, total, conditional **Advance Received** (removed entirely at ₹0), balance due,
+  collection date (or the "contact our store" line when no date exists), business name and contact.
+- Template B (delivery + payment confirmation) is new: cumulative amount actually received,
+  combined payment method, status PAID, and no mention of advance, balance or anything pending.
+- Both use `wa.me` click-to-chat; the API never claims a message was delivered.
+- New setting: **Shop phone / address** — the last line of every WhatsApp message.
+
+**Data (additive migration `0006_money_and_templates.sql`, already applied)**
+- `payments.payment_status`, `payments.confirmed_by`, `payments.transaction_reference`
+  (back-filled `confirmed_by = recorded_by` for the 9 existing payments).
+- `orders.closed_by`, `shops.business_contact`, plus two indexes.
+
+**Verified**
+- Backend 37 tests (9 new template tests), live API checked against the production database:
+  Template A with and without an advance, Template B on a closed order, `409 ORDER_NOT_CLOSED`
+  on an open one.
+- Full UI run: cash ₹200 → UPI ₹400 → ₹0 outstanding → closed → delivery confirmation shows
+  `CASH + UPI` and ₹600. Screenshots 21–26 in `docs/screenshots/redesign/`.

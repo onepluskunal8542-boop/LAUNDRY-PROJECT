@@ -19,6 +19,7 @@ class Shop(Base):
     slug: Mapped[str] = mapped_column(String(120), nullable=False, unique=True)
     currency: Mapped[str] = mapped_column(String(3), nullable=False, default="INR")
     timezone: Mapped[str] = mapped_column(String(64), nullable=False, default="Asia/Kolkata")
+    business_contact: Mapped[str | None] = mapped_column(String(160), nullable=True)
     created_at: Mapped[DateTime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at: Mapped[DateTime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 

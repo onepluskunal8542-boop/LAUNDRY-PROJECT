@@ -6,6 +6,7 @@ export interface Shop {
   slug: string;
   currency: string;
   timezone: string;
+  business_contact?: string | null;
 }
 
 export interface ShopSettings {
@@ -54,6 +55,9 @@ export interface Payment {
   amount: string;
   method: 'CASH' | 'UPI';
   note: string | null;
+  payment_status?: 'PAID' | 'PENDING' | null;
+  confirmed_by?: string | null;
+  transaction_reference?: string | null;
   created_at: string;
 }
 
@@ -68,6 +72,7 @@ export interface Order {
   received_at: string;
   expected_delivery_date: string;
   closed_at: string | null;
+  closed_by?: string | null;
   receipt_sent_at: string | null;
   notes: string | null;
   customer: Customer;
@@ -106,6 +111,7 @@ export interface Receipt {
   message: string;
   wa_url: string;
   phone_e164: string;
+  template?: 'order' | 'delivery';
 }
 
 export interface UpiLink {

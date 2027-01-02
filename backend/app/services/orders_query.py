@@ -20,6 +20,7 @@ from ..schemas.order import (
     SettingsUpdateIn,
 )
 from ..schemas.shop import MeResponse
+from . import whatsapp
 from .order import get_order, token_display
 
 logger = get_logger(__name__)
@@ -107,37 +108,69 @@ def search_orders(
     return OrderListOut(items=[_to_list_item(r) for r in rows], total=int(total))
 
 
-def build_receipt(db: Session, auth: AuthContext, order_id: UUID) -> ReceiptOut:
+def build_receipt(
+    db: Session,
+    auth: AuthContext,
+    order_id: UUID,
+    template: str = "order",
+) -> ReceiptOut:
+    """Render one of the two WhatsApp templates with values straight from the database.
+
+    `template="order"` is Template A (new-order receipt) and stays the default so older
+    installed builds keep working unchanged. `template="delivery"` is Template B and is
+    only allowed once the order is closed (Part 12: after payment confirmed *and* closed).
+    """
     order = get_order(db, auth, order_id)
+    if template == "delivery" and order.closed_at is None:
+        raise ApiError(
+            409,
+            "ORDER_NOT_CLOSED",
+            "Close the order before sharing the delivery confirmation.",
+        )
+
+    shop = db.get(Shop, auth.shop_id)
     settings = db.get(ShopSettings, auth.shop_id)
-    header = settings.receipt_header if settings else "LAUNDRY RECEIPT"
-    footer = settings.receipt_footer if settings else ""
+    business_name = (shop.name if shop else None) or "LaundryDesk"
+    business_contact = (shop.business_contact if shop else None) or (settings.receipt_footer if settings else None)
 
-    lines = [header, "", f"Token: {order.token_display}", f"Name: {order.customer.full_name}"]
-    lines.append("")
-    for item in order.items:
-        lines.append(f"{item.quantity} x {item.item_name}")
-    lines.extend(
-        [
-            "",
-            f"Total: Rs {order.estimated_total:,.2f}",
-            f"Paid: Rs {order.total_received:,.2f}",
-            f"Balance: Rs {order.remaining_balance:,.2f}",
-            f"Delivery: {order.expected_delivery_date:%d-%b-%Y}",
-        ]
+    # The advance is the payment written in the same transaction as the order itself.
+    advance = db.execute(
+        text(
+            "SELECT COALESCE(SUM(amount), 0)::numeric(12,2) FROM payments "
+            "WHERE order_id = :oid AND idempotency_key = 'advance:' || CAST(:oid_text AS text)"
+        ),
+        {"oid": str(order_id), "oid_text": str(order_id)},
+    ).scalar_one()
+
+    context = whatsapp.TemplateContext(
+        business_name=business_name,
+        business_contact=business_contact,
+        customer_name=order.customer.full_name,
+        token_number=order.token_number,
+        order_date=order.received_at,
+        collection_date=order.expected_delivery_date,
+        items=[(item.item_name, item.quantity) for item in order.items],
+        total_amount=order.estimated_total,
+        advance_amount=Decimal(advance or 0),
+        outstanding_amount=order.remaining_balance,
+        payments=[(payment.amount, payment.method) for payment in order.payments],
+        order_status=order.status,
     )
-    if footer:
-        lines.extend(["", footer])
 
-    message = "\n".join(lines)
+    message = whatsapp.render("delivery" if template == "delivery" else "order", context)
     phone_digits = order.customer.phone_e164.lstrip("+")
     wa_url = f"https://wa.me/{phone_digits}?text={quote(message, safe='')}"
+    logger.info(
+        "receipt_rendered",
+        extra={"order_id": str(order_id), "template": template},
+    )
     return ReceiptOut(
         order_id=order.id,
         token_display=order.token_display,
         message=message,
         wa_url=wa_url,
         phone_e164=order.customer.phone_e164,
+        template="delivery" if template == "delivery" else "order",
     )
 
 
@@ -209,6 +242,8 @@ def update_settings(db: Session, auth: AuthContext, payload: SettingsUpdateIn) -
 
     if payload.shop_name is not None:
         shop.name = payload.shop_name
+    if payload.business_contact is not None:
+        shop.business_contact = payload.business_contact.strip() or None
     if payload.receipt_header is not None:
         settings.receipt_header = payload.receipt_header
     if payload.receipt_footer is not None:

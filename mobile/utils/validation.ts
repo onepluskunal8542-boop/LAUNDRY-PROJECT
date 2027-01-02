@@ -43,6 +43,7 @@ export type PaymentForm = z.infer<typeof paymentSchema>;
 
 export const settingsSchema = z.object({
   shopName: z.string().trim().min(1, 'Shop name is required.').max(120, 'Shop name is too long.'),
+  businessContact: z.string().trim().max(160, 'Too long.'),
   receiptHeader: z.string().trim().min(1, 'Receipt header is required.').max(200, 'Too long.'),
   receiptFooter: z.string().trim().max(300, 'Too long.'),
   upiId: z.string().trim().max(120, 'Too long.'),

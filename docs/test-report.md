@@ -202,3 +202,41 @@ repository secret.
 for runtimeVersion 1.0.0 builds cleanly. The custom Inter fonts need `expo-font`, which is
 already inside the installed APK (verified: `ExpoFontLoader` / `ExpoFontUtils` present in
 the packaged `classes.dex`), so loading them does not require a new APK.
+
+
+## 9. Payment window + WhatsApp templates (2027-01-02)
+
+Environment: local API (`uvicorn`) pointed at the **production** Supabase database, web build of
+the same commit, Chromium at 412×900. No mocked database.
+
+### Automated
+- `pytest` — **37 passed** (9 new in `tests/test_whatsapp_templates.py`): Indian money grouping,
+  timezone-aware dates, Template A with advance ₹300, Template A with advance ₹0 (the word
+  "Advance" and any "₹0" must be absent, no triple newline), Template A with no collection date
+  (fallback sentence, no invented date), Template B cumulative ₹800 with `CASH + UPI`, Template B
+  single method, contact line removed when unset, unknown template rejected.
+- `npm test` — **29 passed** (contract tests updated: payment window copy, idempotency ref,
+  template query parameter, reference field reaching the API).
+- `tsc --noEmit` — clean.
+
+### Live API checks (production data)
+| Check | Result |
+| --- | --- |
+| `GET /orders/{id}/receipt` (open order, no advance) | Template A, no Advance line, balance ₹600, collection 04 Jan 2027 |
+| `GET /orders/{id}/receipt?template=delivery` (closed) | Template B, ₹680 received, method `CASH` |
+| `GET /orders/{id}/receipt?template=delivery` (open) | `409 ORDER_NOT_CLOSED` |
+| `POST /orders/{id}/payments` twice with one key | one payment row (idempotent), verified in SQL |
+
+### UI walkthrough (order 00008, real row)
+1. Order → **Collect ₹600** → payment window, outstanding ₹600 in warning colour.
+2. CASH → amount 200 → **CONFIRM CASH RECEIVED** → banner, "Previously received ₹200", outstanding ₹400.
+3. UPI → QR rendered 288 px square (owner's uploaded Slice QR, uncropped) → **VERIFY PAYMENT
+   RECEIVED** → confirmation dialog → confirm → outstanding ₹0, box turns green.
+4. **Close order & mark as delivered** → banner → closed card with a single **Share delivery
+   confirmation on WhatsApp** button.
+5. SQL: `orders.closed_by` set, both payments `payment_status = PAID` with `confirmed_by` set.
+6. Template B for that order now reads "payment of ₹600 … Payment Method: CASH + UPI".
+
+### Not tested here
+- Actual WhatsApp delivery (opens the WhatsApp app on a phone; nothing is sent by the API).
+- Behaviour on the physical device — handed to the owner as the install/verify checklist.

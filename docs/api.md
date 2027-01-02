@@ -31,19 +31,19 @@ Production has `/docs` disabled; use this document.
 | GET | `/health` | Liveness + DB check (no auth) |
 | GET | `/me` | Shop profile, settings, role |
 | GET | `/settings` | Same as `/me` |
-| PATCH | `/settings` | Update shop name, receipt header/footer, UPI ID |
+| PATCH | `/settings` | Update shop name, business contact, receipt header/footer, UPI ID |
 | GET | `/orders/next-token-preview` | Next token **estimate** — never reserves |
 | POST | `/orders` | Create order; allocates token atomically |
 | GET | `/orders` | List/search: `?q=&status_filter=OPEN\|CLOSED&limit=&offset=` |
 | GET | `/orders/{id}` | Order detail with items, payments, balance |
-| GET | `/orders/{id}/receipt` | Server-built WhatsApp message + `wa_url` |
+| GET | `/orders/{id}/receipt?template=order\|delivery` | Server-built WhatsApp message + `wa_url` (Template A default, Template B only once closed) |
 | POST | `/orders/{id}/receipt-sent` | Owner-confirmed "receipt sent" (204) |
 | GET | `/orders/{id}/upi-qr` | PNG UPI QR for the outstanding balance (`image/png`, `Cache-Control: no-store`) |
 | GET | `/orders/{id}/upi-link` | `{ payload, shop_name, upi_id, source, amount }` (`payload` is `null` without a UPI ID) |
 | POST | `/settings/upi-qr-image` | Store the owner's own QR image (base64 JSON, re-encoded to PNG ≤256 KB) |
 | GET | `/settings/upi-qr-image` | The uploaded QR image (PNG, 404 when none) |
 | DELETE | `/settings/upi-qr-image` | Remove the uploaded QR image (204) |
-| POST | `/orders/{id}/payments` | Record cash/UPI payment (requires `Idempotency-Key`) |
+| POST | `/orders/{id}/payments` | Record cash/UPI payment (requires `Idempotency-Key`, optional `transaction_reference`) |
 | POST | `/orders/{id}/close` | Close order (zero balance required, idempotent) |
 | GET | `/dashboard` | Open/closed counts, outstanding, today's collections |
 
@@ -67,12 +67,27 @@ Response `201` includes `token_number`, `token_display` (`"00001"`), `remaining_
 - The advance, if any, is stored as an ordinary payment row.
 - Balance is always `estimated_total − SUM(payments)` computed server-side.
 
+### GET /orders/{id}/receipt
+
+`template` is optional and defaults to `order`, so builds installed before 1.1.2 keep working.
+
+| `template` | Content | Allowed when |
+| --- | --- | --- |
+| `order` (default) | Template A — new-order receipt. The `Advance Received` line is omitted entirely when the advance is ₹0; `Collection Date` comes from the stored order. | any order |
+| `delivery` | Template B — delivered + payment confirmation, cumulative amount actually received and combined methods (`CASH + UPI`). | order must be closed, else `409 ORDER_NOT_CLOSED` |
+
+Both return `{order_id, token_display, message, wa_url, phone_e164, template}`. Nothing is
+sent by the API — the app opens `wa.me` and the shopkeeper presses send.
+
 ### POST /orders/{id}/payments
 ```json
 { "amount": "500.00", "method": "UPI", "note": "Paid by customer's brother" }
 ```
 Requires `Idempotency-Key`. `note` is optional, 1–200 characters after trimming.
-Rejects overpayment, zero/negative amounts, and payments on a closed order.
+Body: `{amount, method, note?, transaction_reference?}`. The stored row records
+`payment_status = "PAID"`, `confirmed_by` (the authenticated user) and, for UPI, the
+reference the staff typed. Rejects overpayment, zero/negative amounts, and payments on a
+closed order.
 
 ### GET /orders/{id}/upi-qr and /orders/{id}/upi-link
 The QR endpoint returns the owner's **uploaded** image when one exists (header

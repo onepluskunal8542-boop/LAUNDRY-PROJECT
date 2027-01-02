@@ -1,4 +1,5 @@
 """Order endpoints (Phase 1: creation with atomic token allocation)."""
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Request, Response, status
@@ -81,11 +82,16 @@ def read_order(
 @router.get("/orders/{order_id}/receipt", response_model=ReceiptOut)
 def read_receipt(
     order_id: UUID,
+    template: Literal["order", "delivery"] = "order",
     db: Session = Depends(get_db),
     auth: AuthContext = Depends(get_auth_context),
 ) -> ReceiptOut:
-    """Server-built WhatsApp text and click-to-chat URL. Nothing is sent automatically."""
-    return orders_query.build_receipt(db, auth, order_id)
+    """Server-built WhatsApp text and click-to-chat URL. Nothing is sent automatically.
+
+    `template=order` -> Template A (new-order receipt, the default kept for older builds).
+    `template=delivery` -> Template B, allowed only once the order is closed.
+    """
+    return orders_query.build_receipt(db, auth, order_id, template=template)
 
 
 @router.post("/orders/{order_id}/receipt-sent", status_code=status.HTTP_204_NO_CONTENT)

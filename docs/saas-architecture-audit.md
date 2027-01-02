@@ -95,13 +95,13 @@ no developer surface, no realtime sync.
 | 6 | Shared order system + realtime (P4) | shared within shop, polling | keep shared tables; add Supabase Realtime subscription or 15 s polling on open order | M |
 | 7 | Atomic unique tokens (P4) | done (`allocate_order_token`) | keep, add regression test for 2 shops in parallel | S |
 | 8 | Order mgmt incl. item prices, collection date (P5) | items have no price; `expected_delivery_date` only | add `order_items.price`, keep `expected_delivery_date` as the collection date (documented alias) | S |
-| 9 | Payment window: two big options, huge QR (P6) | inline form on order detail | new full-screen payment flow: summary header → CASH/UPI → confirm; QR rendered large, uncropped | M |
+| 9 | Payment window: two big options, huge QR (P6) | inline form on order detail | **DONE (1.1.2)** — `app/(app)/pay/[id].tsx`: summary header → CASH/UPI → confirm; QR 288 px square, uncropped | M |
 | 10 | UPI: QR never auto-marks paid; manual verify (P6) | already manual | keep; UI states "Verify payment received" + confirm dialog | S |
 | 11 | Owner QR management; employee read-only (P7) | works (Postgres bytea) | add role guard on upload/delete; keep storage (decision D2) | S |
-| 12 | Payment maths, multiple payments, no duplicates (P8) | done (server-calculated + idempotency) | add `payment_status`, `transaction_reference`, `confirmed_by` columns + tests | S |
-| 13 | Closure rules + `closed_by` (P9) | closure at ₹0 only | add `closed_by`, block closure with balance, record actor | S |
-| 14 | WhatsApp Template A (conditional advance, collection date) (P11) | generic receipt | new server-side template renderer with real values, `wa.me` URL | S |
-| 15 | WhatsApp Template B (delivery + cumulative paid + combined methods) (P12) | absent | `GET /orders/{id}/delivery-receipt` + button after closure | S |
+| 12 | Payment maths, multiple payments, no duplicates (P8) | done (server-calculated + idempotency) | **DONE (1.1.2)** — `payment_status`, `confirmed_by`, `transaction_reference` added and populated | S |
+| 13 | Closure rules + `closed_by` (P9) | closure at ₹0 only | **DONE (1.1.2)** — `orders.closed_by` recorded, balance rule kept | S |
+| 14 | WhatsApp Template A (conditional advance, collection date) (P11) | generic receipt | **DONE (1.1.2)** — `backend/app/services/whatsapp.py`, advance line dropped at ₹0 | S |
+| 15 | WhatsApp Template B (delivery + cumulative paid + combined methods) (P12) | absent | **DONE (1.1.2)** — `GET /orders/{id}/receipt?template=delivery`, 409 until the order is closed | S |
 | 16 | Role-based payment permissions (P13) | implicit | permission dependency per endpoint + permission matrix table | M |
 | 17 | UI/UX design system (P14) | done | reuse tokens/components for the new screens | — |
 | 18 | Error handling & reliability (P15) | done + error boundaries | extend to payment window (no false success, timeouts, retries) | S |
@@ -203,6 +203,11 @@ plus matching RLS policies as a second layer.
   **(ii)**, because those change the shop's daily work immediately and carry the least risk.
 
 ## 8. Phase plan (each phase ends with tests + a report, no phase is "assumed" done)
+
+**Progress:** Phase 3 (payment window) and Phase 4 (WhatsApp templates) shipped in release 1.1.2
+as an OTA to runtime 1.1.1. The order you chose was money features first (D3). Next up is Phase 2
+(roles, provisioning, developer console) — the demo credentials question is answered in D1/D2.
+
 
 | Phase | Content | Verification gate |
 | --- | --- | --- |

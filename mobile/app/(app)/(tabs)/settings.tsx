@@ -24,6 +24,7 @@ export default function SettingsScreen() {
   const [receiptHeader, setReceiptHeader] = useState('');
   const [receiptFooter, setReceiptFooter] = useState('');
   const [upiId, setUpiId] = useState('');
+  const [businessContact, setBusinessContact] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
@@ -34,11 +35,12 @@ export default function SettingsScreen() {
     setReceiptHeader(me.data.settings.receipt_header);
     setReceiptFooter(me.data.settings.receipt_footer);
     setUpiId(me.data.settings.upi_id ?? '');
+    setBusinessContact(me.data.shop.business_contact ?? '');
   }, [me.data]);
 
   const mutation = useMutation({
     mutationFn: async () => {
-      const parsed = settingsSchema.safeParse({ shopName, receiptHeader, receiptFooter, upiId });
+      const parsed = settingsSchema.safeParse({ shopName, businessContact, receiptHeader, receiptFooter, upiId });
       if (!parsed.success) {
         const fieldErrors: Record<string, string> = {};
         for (const issue of parsed.error.issues) fieldErrors[String(issue.path[0])] = issue.message;
@@ -48,6 +50,7 @@ export default function SettingsScreen() {
       setErrors({});
       return updateSettings({
         shop_name: shopName.trim(),
+        business_contact: businessContact.trim(),
         receipt_header: receiptHeader.trim(),
         receipt_footer: receiptFooter.trim(),
         upi_id: upiId.trim(),
@@ -90,6 +93,15 @@ export default function SettingsScreen() {
               placeholder="Shivaay Laundry & Dry Cleaners"
               editable={!mutation.isPending}
             />
+            <Field
+              label="Shop phone / address (last line of WhatsApp messages)"
+              value={businessContact}
+              onChangeText={setBusinessContact}
+              error={errors.businessContact}
+              placeholder="+91 98765 43210 · Civil Lines, Kanpur"
+              editable={!mutation.isPending}
+              hint="Leave empty and the receipt footer is used instead."
+            />
             <Text style={styles.helper}>
               {me.data.shop.slug} · {me.data.shop.currency} · {me.data.shop.timezone}
             </Text>
@@ -112,7 +124,7 @@ export default function SettingsScreen() {
           <UpiQrCard settings={me.data.settings} />
 
           <Card style={styles.card}>
-            <Text style={styles.cardTitle}>WhatsApp receipt</Text>
+            <Text style={styles.cardTitle}>Receipt branding</Text>
             <Field
               label="Receipt header"
               value={receiptHeader}

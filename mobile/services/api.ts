@@ -130,8 +130,16 @@ export function getOrder(orderId: string): Promise<Order> {
   return apiFetch<Order>(`/orders/${orderId}`);
 }
 
-export function getReceipt(orderId: string): Promise<Receipt> {
-  return apiFetch<Receipt>(`/orders/${orderId}/receipt`);
+export type ReceiptTemplate = 'order' | 'delivery';
+
+/**
+ * Server-rendered WhatsApp text.
+ *  - 'order'    -> Template A, the new-order receipt (default, backwards compatible).
+ *  - 'delivery' -> Template B, only allowed once the order is closed.
+ */
+export function getReceipt(orderId: string, template: ReceiptTemplate = 'order'): Promise<Receipt> {
+  const suffix = template === 'order' ? '' : `?template=${template}`;
+  return apiFetch<Receipt>(`/orders/${orderId}/receipt${suffix}`);
 }
 
 export function markReceiptSent(orderId: string): Promise<void> {
@@ -144,12 +152,12 @@ export function recordPayment(
   method: 'CASH' | 'UPI',
   idempotencyKey: string,
   note?: string | null,
+  transactionReference?: string | null,
 ): Promise<Order> {
-  return apiFetch<Order>(`/orders/${orderId}/payments`, {
-    method: 'POST',
-    body: note ? { amount, method, note } : { amount, method },
-    idempotencyKey,
-  });
+  const body: Record<string, unknown> = { amount, method };
+  if (note) body.note = note;
+  if (transactionReference) body.transaction_reference = transactionReference;
+  return apiFetch<Order>(`/orders/${orderId}/payments`, { method: 'POST', body, idempotencyKey });
 }
 
 export function getUpiLink(orderId: string): Promise<UpiLink> {
@@ -230,6 +238,7 @@ export function getDashboard(): Promise<Dashboard> {
 
 export function updateSettings(payload: {
   shop_name?: string;
+  business_contact?: string;
   receipt_header?: string;
   receipt_footer?: string;
   upi_id?: string;
