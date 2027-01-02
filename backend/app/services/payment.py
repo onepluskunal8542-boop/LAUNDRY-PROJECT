@@ -79,6 +79,7 @@ def record_payment(
                 order_id=order.id,
                 amount=payload.amount,
                 method=payload.method,
+                note=(payload.note.strip() or None) if payload.note else None,
                 idempotency_key=key,
                 recorded_by=auth.user_id,
             )

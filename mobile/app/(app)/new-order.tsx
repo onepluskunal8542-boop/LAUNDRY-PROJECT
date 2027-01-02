@@ -1,15 +1,16 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { router } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/Button';
+import { Card } from '@/components/Card';
 import { Field } from '@/components/Field';
+import { PageHeader } from '@/components/PageHeader';
 import { Screen } from '@/components/Screen';
-import { TokenBadge } from '@/components/TokenBadge';
+import { Banner } from '@/components/StateViews';
 import { COMMON_ITEMS } from '@/constants/items';
-import { colors, radius, spacing, touch, typography } from '@/constants/theme';
+import { colors, fonts, radius, spacing, typography } from '@/constants/theme';
 import { createOrder, getTokenPreview } from '@/services/api';
-import { useAuth } from '@/hooks/useAuth';
 import type { Order } from '@/types';
 import { formatINR } from '@/utils/format';
 import { newIdempotencyKey } from '@/utils/idempotency';
@@ -26,10 +27,15 @@ function isoDatePlus(days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
+const DELIVERY_PRESETS = [
+  { label: 'Today', days: 0 },
+  { label: 'Tomorrow', days: 1 },
+  { label: 'In 2 days', days: 2 },
+  { label: 'In 3 days', days: 3 },
+] as const;
+
 export default function NewOrderScreen() {
-  const router = useRouter();
   const queryClient = useQueryClient();
-  const { email } = useAuth();
 
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
@@ -124,28 +130,26 @@ export default function NewOrderScreen() {
   const balancePreview = useMemo(() => {
     const total = Number(estimatedTotal);
     const advance = Number(advanceAmount || 0);
-    if (!Number.isFinite(total) || !Number.isFinite(advance)) return null;
+    if (!estimatedTotal.trim() || !Number.isFinite(total) || !Number.isFinite(advance)) return null;
     return Math.max(0, total - advance);
   }, [estimatedTotal, advanceAmount]);
 
   return (
     <Screen>
-      <View style={styles.header}>
-        <Button label="Back" variant="ghost" onPress={() => router.back()} />
-        <Text style={styles.title}>New order</Text>
-        <View style={styles.headerSpacer} />
-      </View>
+      <PageHeader title="New order" subtitle="Handwritten tag still goes on the clothes" onBack={() => router.back()} />
 
-      <View style={styles.tokenCard}>
-        <Text style={styles.tokenCaption}>THIS ORDER WILL GET</Text>
-        {preview.isError ? (
-          <Text style={styles.tokenError}>Token preview unavailable — retry</Text>
-        ) : (
-          <TokenBadge token={preview.data?.token_display ?? '— — — — —'} size="large" />
-        )}
-        <Text style={styles.tokenHint}>Reserved only when you tap Create order.</Text>
-      </View>
+      <Card style={styles.tokenCard}>
+        <View style={styles.tokenRow}>
+          <View style={styles.flex}>
+            <Text style={styles.tokenCaption}>NEXT TOKEN</Text>
+            <Text style={styles.tokenValue}>{preview.data?.token_display ?? '— — — — —'}</Text>
+            <Text style={styles.tokenHint}>Given only when you tap Create order.</Text>
+          </View>
+          {preview.isError ? <Text style={styles.tokenError}>Unavailable</Text> : null}
+        </View>
+      </Card>
 
+      <Text style={styles.sectionTitle}>Customer</Text>
       <Field
         label="Customer name"
         placeholder="e.g. Ravi Kumar"
@@ -161,13 +165,21 @@ export default function NewOrderScreen() {
         value={customerPhone}
         onChangeText={setCustomerPhone}
         error={errors.customerPhone}
-        keyboardType="phone-pad"
+        keyboardType="number-pad"
+        maxLength={10}
+        hint="Used for the WhatsApp receipt only."
       />
 
-      <Text style={styles.sectionTitle}>Clothing items</Text>
+      <Text style={styles.sectionTitle}>Clothes</Text>
       <View style={styles.chips}>
         {COMMON_ITEMS.map((item) => (
-          <Pressable key={item} onPress={() => addItem(item)} style={styles.chip} accessibilityRole="button">
+          <Pressable
+            key={item}
+            onPress={() => addItem(item)}
+            style={({ pressed }) => [styles.chip, pressed && styles.chipPressed]}
+            accessibilityRole="button"
+            accessibilityLabel={`Add ${item}`}
+          >
             <Text style={styles.chipText}>+ {item}</Text>
           </Pressable>
         ))}
@@ -177,7 +189,7 @@ export default function NewOrderScreen() {
           style={styles.customInput}
           value={customItem}
           onChangeText={setCustomItem}
-          placeholder="Other item (e.g. Lehenga)"
+          placeholder="Other item…"
           placeholderTextColor={colors.textMuted}
           onSubmitEditing={() => addItem(customItem)}
           returnKeyType="done"
@@ -187,25 +199,37 @@ export default function NewOrderScreen() {
       {errors.items ? <Text style={styles.error}>{errors.items}</Text> : null}
 
       {items.length > 0 ? (
-        <View style={styles.itemList}>
-          {items.map((item) => (
-            <View key={item.name} style={styles.itemRow}>
+        <Card style={styles.itemCard}>
+          {items.map((item, index) => (
+            <View key={item.name} style={[styles.itemRow, index > 0 && styles.itemRowDivider]}>
               <Text style={styles.itemName} numberOfLines={1}>
                 {item.name}
               </Text>
               <View style={styles.stepper}>
-                <Pressable onPress={() => changeQuantity(item.name, -1)} style={styles.stepBtn} accessibilityLabel={`Decrease ${item.name}`}>
+                <Pressable
+                  onPress={() => changeQuantity(item.name, -1)}
+                  style={styles.stepBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Decrease ${item.name}`}
+                >
                   <Text style={styles.stepText}>−</Text>
                 </Pressable>
                 <Text style={styles.qty}>{item.quantity}</Text>
-                <Pressable onPress={() => changeQuantity(item.name, 1)} style={styles.stepBtn} accessibilityLabel={`Increase ${item.name}`}>
+                <Pressable
+                  onPress={() => changeQuantity(item.name, 1)}
+                  style={styles.stepBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Increase ${item.name}`}
+                >
                   <Text style={styles.stepText}>+</Text>
                 </Pressable>
               </View>
             </View>
           ))}
-          <Text style={styles.itemSummary}>{totalQuantity} item(s) · {items.length} line(s)</Text>
-        </View>
+          <Text style={styles.itemSummary}>
+            {totalQuantity} item{totalQuantity === 1 ? '' : 's'} · {items.length} line{items.length === 1 ? '' : 's'}
+          </Text>
+        </Card>
       ) : (
         <Text style={styles.hint}>Tap an item above to add it.</Text>
       )}
@@ -233,6 +257,8 @@ export default function NewOrderScreen() {
             <Pressable
               key={method}
               onPress={() => setAdvanceMethod(method)}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: advanceMethod === method }}
               style={[styles.methodBtn, advanceMethod === method && styles.methodBtnActive]}
             >
               <Text style={[styles.methodText, advanceMethod === method && styles.methodTextActive]}>{method}</Text>
@@ -240,110 +266,124 @@ export default function NewOrderScreen() {
           ))}
         </View>
       ) : null}
-      {balancePreview !== null && estimatedTotal.trim() ? (
-        <Text style={styles.balance}>Balance after advance: {formatINR(balancePreview.toFixed(2))}</Text>
+      {balancePreview !== null ? (
+        <Card style={styles.balanceCard}>
+          <View>
+            <Text style={styles.balanceLabel}>BALANCE AFTER ADVANCE</Text>
+            <Text style={styles.balanceHint}>Calculated by the server when saved.</Text>
+          </View>
+          <Text style={styles.balanceValue}>{formatINR(balancePreview.toFixed(2))}</Text>
+        </Card>
       ) : null}
 
       <Text style={styles.sectionTitle}>Delivery</Text>
+      <View style={styles.presetRow}>
+        {DELIVERY_PRESETS.map((preset) => {
+          const value = isoDatePlus(preset.days);
+          const active = deliveryDate === value;
+          return (
+            <Pressable
+              key={preset.label}
+              onPress={() => setDeliveryDate(value)}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: active }}
+              style={[styles.preset, active && styles.presetActive]}
+            >
+              <Text style={[styles.presetText, active && styles.presetTextActive]}>{preset.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
       <Field
-        label="Expected delivery date (YYYY-MM-DD)"
+        label="Expected delivery date"
         value={deliveryDate}
         onChangeText={setDeliveryDate}
         error={errors.expectedDeliveryDate}
         keyboardType="numbers-and-punctuation"
+        hint="Format YYYY-MM-DD"
       />
 
-      {submitError ? (
-        <View style={styles.submitError}>
-          <Text style={styles.submitErrorText}>{submitError}</Text>
-          <Button label="Dismiss" variant="ghost" onPress={() => setSubmitError(null)} />
-        </View>
-      ) : null}
+      {submitError ? <Banner tone="error" message={submitError} onDismiss={() => setSubmitError(null)} /> : null}
 
       <Button
-        label={mutation.isPending ? 'Creating order…' : 'Create order'}
+        label="Create order"
         onPress={() => {
           setSubmitError(null);
           mutation.mutate();
         }}
         loading={mutation.isPending}
         disabled={mutation.isPending}
-        style={styles.submit}
+        size="large"
       />
-      <Text style={styles.footnote}>Signed in as {email ?? 'owner'} · order is saved to the cloud, never offline.</Text>
+      <Text style={styles.footnote}>Saved to the cloud immediately. Never queued offline.</Text>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.lg },
-  title: { ...typography.title, color: colors.text },
-  headerSpacer: { width: 60 },
-  tokenCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.lg,
-    marginBottom: spacing.xl,
-    gap: spacing.sm,
+  flex: { flex: 1 },
+  tokenCard: { marginBottom: spacing.xl },
+  tokenRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  tokenCaption: { ...typography.label, color: colors.textMuted, letterSpacing: 1.4 },
+  tokenValue: { ...typography.token, color: colors.primary, marginTop: 2 },
+  tokenHint: { ...typography.caption, color: colors.textMuted, marginTop: 2 },
+  tokenError: { ...typography.caption, color: colors.danger },
+  sectionTitle: {
+    ...typography.label,
+    color: colors.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 1.2,
+    marginTop: spacing.sm,
+    marginBottom: spacing.md,
   },
-  tokenCaption: { ...typography.label, color: colors.textMuted, letterSpacing: 1.2 },
-  tokenError: { ...typography.body, color: colors.danger },
-  tokenHint: { ...typography.caption, color: colors.textMuted },
-  sectionTitle: { ...typography.subtitle, color: colors.text, marginTop: spacing.md, marginBottom: spacing.md },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md },
   chip: {
     backgroundColor: colors.primarySoft,
     borderRadius: radius.pill,
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md,
-    minHeight: 36,
+    minHeight: 40,
     justifyContent: 'center',
   },
-  chipText: { ...typography.caption, color: colors.primary, fontWeight: '600' },
-  customRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-end', marginBottom: spacing.md },
+  chipPressed: { opacity: 0.75 },
+  chipText: { ...typography.caption, color: colors.primary, fontFamily: fonts.semibold },
+  customRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center', marginBottom: spacing.md },
   customInput: {
     flex: 1,
     minHeight: 52,
     backgroundColor: colors.surface,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: colors.border,
     borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    color: colors.text,
-    ...typography.body,
+    paddingHorizontal: spacing.lg,
+    color: colors.charcoal,
+    fontFamily: fonts.regular,
+    fontSize: 16,
   },
   error: { ...typography.caption, color: colors.danger, marginBottom: spacing.sm },
-  itemList: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    marginBottom: spacing.md,
-  },
-  itemRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: spacing.sm },
+  itemCard: { marginBottom: spacing.md },
+  itemRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: spacing.md, gap: spacing.md },
+  itemRowDivider: { borderTopWidth: 1, borderTopColor: colors.border },
   itemName: { ...typography.body, color: colors.text, flex: 1 },
-  stepper: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   stepBtn: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     borderRadius: radius.sm,
     backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepText: { ...typography.subtitle, color: colors.primary },
-  qty: { ...typography.subtitle, color: colors.text, minWidth: 28, textAlign: 'center' },
+  stepText: { fontFamily: fonts.semibold, fontSize: 20, color: colors.primary, lineHeight: 24 },
+  qty: { fontFamily: fonts.semibold, fontSize: 17, color: colors.text, minWidth: 30, textAlign: 'center' },
   itemSummary: { ...typography.caption, color: colors.textMuted, marginTop: spacing.sm },
   hint: { ...typography.caption, color: colors.textMuted, marginBottom: spacing.md },
   methodRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
   methodBtn: {
     flex: 1,
-    minHeight: touch.minHeight,
+    minHeight: 52,
     borderRadius: radius.md,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
@@ -352,15 +392,28 @@ const styles = StyleSheet.create({
   methodBtnActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   methodText: { ...typography.label, color: colors.text },
   methodTextActive: { color: colors.white },
-  balance: { ...typography.body, color: colors.text, marginBottom: spacing.md, fontWeight: '600' },
-  submitError: {
-    backgroundColor: colors.dangerSoft,
-    borderRadius: radius.md,
-    padding: spacing.md,
+  balanceCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     marginBottom: spacing.md,
-    gap: spacing.sm,
+    gap: spacing.md,
   },
-  submitErrorText: { ...typography.body, color: colors.danger },
-  submit: { marginTop: spacing.sm },
+  balanceLabel: { ...typography.label, color: colors.textMuted, letterSpacing: 1.1 },
+  balanceHint: { ...typography.caption, color: colors.textMuted },
+  balanceValue: { ...typography.amount, color: colors.warning },
+  presetRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md },
+  preset: {
+    minHeight: 44,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.pill,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    justifyContent: 'center',
+  },
+  presetActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  presetText: { ...typography.caption, color: colors.text },
+  presetTextActive: { color: colors.white, fontFamily: fonts.semibold },
   footnote: { ...typography.caption, color: colors.textMuted, textAlign: 'center', marginTop: spacing.md },
 });

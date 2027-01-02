@@ -1,21 +1,40 @@
 import React from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, ViewStyle } from 'react-native';
-import { colors, radius, spacing, touch, typography } from '@/constants/theme';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { colors, fonts, radius, spacing, touch } from '@/constants/theme';
+
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
 interface ButtonProps {
   label: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'ghost';
+  variant?: Variant;
   loading?: boolean;
   disabled?: boolean;
   style?: ViewStyle;
+  /** Optional element before the label (icon or glyph). */
+  leading?: React.ReactNode;
+  size?: 'default' | 'large';
 }
 
-export function Button({ label, onPress, variant = 'primary', loading = false, disabled = false, style }: ButtonProps) {
+const PALETTE: Record<Variant, { bg: string; border: string; text: string }> = {
+  primary: { bg: colors.primary, border: colors.primary, text: colors.white },
+  secondary: { bg: colors.surface, border: colors.border, text: colors.primary },
+  ghost: { bg: 'transparent', border: 'transparent', text: colors.primary },
+  danger: { bg: colors.dangerSoft, border: colors.dangerSoft, text: colors.danger },
+};
+
+export function Button({
+  label,
+  onPress,
+  variant = 'primary',
+  loading = false,
+  disabled = false,
+  style,
+  leading,
+  size = 'default',
+}: ButtonProps) {
   const inactive = disabled || loading;
-  const background =
-    variant === 'primary' ? colors.primary : variant === 'secondary' ? colors.primarySoft : 'transparent';
-  const textColor = variant === 'primary' ? colors.white : colors.primary;
+  const palette = PALETTE[variant];
 
   return (
     <Pressable
@@ -25,17 +44,22 @@ export function Button({ label, onPress, variant = 'primary', loading = false, d
       disabled={inactive}
       style={({ pressed }) => [
         styles.base,
-        { backgroundColor: background },
-        variant === 'secondary' && styles.border,
+        size === 'large' && styles.large,
+        { backgroundColor: palette.bg, borderColor: palette.border },
         pressed && !inactive && styles.pressed,
         inactive && styles.disabled,
         style,
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={textColor} />
+        <ActivityIndicator color={palette.text} />
       ) : (
-        <Text style={[styles.label, { color: textColor }]}>{label}</Text>
+        <View style={styles.content}>
+          {leading}
+          <Text style={[styles.label, { color: palette.text }]} numberOfLines={1}>
+            {label}
+          </Text>
+        </View>
       )}
     </Pressable>
   );
@@ -45,12 +69,14 @@ const styles = StyleSheet.create({
   base: {
     minHeight: touch.minHeight,
     borderRadius: radius.md,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
   },
-  border: { borderWidth: 1, borderColor: colors.border },
-  pressed: { opacity: 0.85 },
-  disabled: { opacity: 0.55 },
-  label: { ...typography.subtitle },
+  large: { minHeight: 58 },
+  content: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  label: { fontFamily: fonts.semibold, fontSize: 16, letterSpacing: 0.1 },
+  pressed: { opacity: 0.88, transform: [{ scale: 0.995 }] },
+  disabled: { opacity: 0.5 },
 });

@@ -3,12 +3,13 @@ import { StyleSheet, Text, View } from 'react-native';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { router } from 'expo-router';
-import { resetPasswordSchema, type ResetPasswordForm } from '@/utils/validation';
 import { Button } from '@/components/Button';
 import { Field } from '@/components/Field';
 import { Screen } from '@/components/Screen';
-import { colors, radius, spacing, typography } from '@/constants/theme';
+import { Banner } from '@/components/StateViews';
+import { colors, radius, shadow, spacing, typography } from '@/constants/theme';
 import { useAuth } from '@/hooks/useAuth';
+import { resetPasswordSchema, type ResetPasswordForm } from '@/utils/validation';
 
 export default function ResetPasswordScreen() {
   const { resetPassword } = useAuth();
@@ -35,12 +36,11 @@ export default function ResetPasswordScreen() {
       <View style={styles.card}>
         <Text style={styles.heading}>Reset password</Text>
         <Text style={styles.description}>
-          Enter your owner email address. We will send a password reset link if an account exists.
+          Enter your owner email address. If an account exists, we send a password reset link.
         </Text>
+
         {sent ? (
-          <View style={styles.success}>
-            <Text style={styles.successText}>Reset link sent. Check your email inbox.</Text>
-          </View>
+          <Banner tone="success" message="Reset link sent. Check your email inbox." />
         ) : (
           <>
             <Field
@@ -51,18 +51,19 @@ export default function ResetPasswordScreen() {
               keyboardType="email-address"
               textContentType="emailAddress"
               autoComplete="email"
-              placeholder="owner@example.com"
+              placeholder="owner@shop.com"
               editable={!isSubmitting}
             />
-            {serverError ? (
-              <View style={styles.alert}>
-                <Text style={styles.alertText}>{serverError}</Text>
-              </View>
-            ) : null}
+            {serverError ? <Banner tone="error" message={serverError} /> : null}
             <Button label="Send reset link" onPress={handleSubmit(onSubmit)} loading={isSubmitting} />
           </>
         )}
-        <Button label="Back to sign in" variant="ghost" onPress={() => router.replace('/(auth)/login')} style={styles.back} />
+        <Button
+          label="Back to sign in"
+          variant="ghost"
+          onPress={() => router.replace('/(auth)/login')}
+          style={styles.back}
+        />
       </View>
     </Screen>
   );
@@ -70,17 +71,15 @@ export default function ResetPasswordScreen() {
 
 const styles = StyleSheet.create({
   card: {
+    width: '100%',
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
     padding: spacing.xl,
     borderWidth: 1,
     borderColor: colors.border,
+    ...shadow.card,
   },
   heading: { ...typography.title, color: colors.text, marginBottom: spacing.sm },
   description: { ...typography.body, color: colors.textMuted, marginBottom: spacing.lg },
-  alert: { backgroundColor: colors.dangerSoft, borderRadius: radius.sm, padding: spacing.md, marginBottom: spacing.lg },
-  alertText: { ...typography.caption, color: colors.danger },
-  success: { backgroundColor: colors.successSoft, borderRadius: radius.sm, padding: spacing.md, marginBottom: spacing.lg },
-  successText: { ...typography.body, color: colors.success },
   back: { marginTop: spacing.md },
 });

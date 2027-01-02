@@ -1,7 +1,7 @@
 """Order endpoints (Phase 1: creation with atomic token allocation)."""
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Request, status
+from fastapi import APIRouter, Depends, Header, Request, Response, status
 from sqlalchemy.orm import Session
 
 from ..core.db import get_db
@@ -19,6 +19,7 @@ from ..schemas.order import (
 from ..services import order as order_service
 from ..services import orders_query
 from ..services import payment as payment_service
+from ..services import upi_qr
 
 router = APIRouter(tags=["orders"])
 
@@ -94,6 +95,32 @@ def mark_receipt_sent(
     auth: AuthContext = Depends(get_auth_context),
 ) -> None:
     orders_query.mark_receipt_sent(db, auth, order_id)
+
+
+@router.get("/orders/{order_id}/upi-qr")
+def read_upi_qr(
+    order_id: UUID,
+    db: Session = Depends(get_db),
+    auth: AuthContext = Depends(get_auth_context),
+) -> Response:
+    """PNG QR encoding a UPI intent for this order's outstanding balance."""
+    payload, _, _ = upi_qr.upi_qr_request(db, auth, order_id)
+    return Response(
+        content=upi_qr.render_qr_png(payload),
+        media_type="image/png",
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.get("/orders/{order_id}/upi-link")
+def read_upi_link(
+    order_id: UUID,
+    db: Session = Depends(get_db),
+    auth: AuthContext = Depends(get_auth_context),
+) -> dict:
+    """The raw UPI intent string, so the app can offer a 'Pay with UPI app' button."""
+    payload, shop_name, upi_id = upi_qr.upi_qr_request(db, auth, order_id)
+    return {"payload": payload, "shop_name": shop_name, "upi_id": upi_id}
 
 
 @router.post("/orders/{order_id}/payments", response_model=OrderOut, status_code=status.HTTP_201_CREATED)

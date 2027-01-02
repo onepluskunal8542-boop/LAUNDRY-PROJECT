@@ -51,6 +51,7 @@ export interface Payment {
   id: string;
   amount: string;
   method: 'CASH' | 'UPI';
+  note: string | null;
   created_at: string;
 }
 
@@ -103,6 +104,12 @@ export interface Receipt {
   message: string;
   wa_url: string;
   phone_e164: string;
+}
+
+export interface UpiLink {
+  payload: string;
+  shop_name: string;
+  upi_id: string;
 }
 
 export interface Dashboard {

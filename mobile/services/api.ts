@@ -8,7 +8,9 @@ import type {
   OrderListResponse,
   Receipt,
   TokenPreview,
+  UpiLink,
 } from '@/types';
+import { bytesToBase64 } from '@/utils/base64';
 import { friendlyErrorMessage } from '@/utils/format';
 import { supabase } from './supabase';
 
@@ -141,12 +143,60 @@ export function recordPayment(
   amount: string,
   method: 'CASH' | 'UPI',
   idempotencyKey: string,
+  note?: string | null,
 ): Promise<Order> {
   return apiFetch<Order>(`/orders/${orderId}/payments`, {
     method: 'POST',
-    body: { amount, method },
+    body: note ? { amount, method, note } : { amount, method },
     idempotencyKey,
   });
+}
+
+export function getUpiLink(orderId: string): Promise<UpiLink> {
+  return apiFetch<UpiLink>(`/orders/${orderId}/upi-link`);
+}
+
+/**
+ * Fetches the server-rendered UPI QR PNG with the owner's auth header and
+ * returns a data URI. Doing it this way (instead of an <Image headers> trick)
+ * keeps working on Android, iOS and web, and never caches a stale amount.
+ */
+export async function getUpiQrDataUri(orderId: string): Promise<string> {
+  if (!config.isApiConfigured) {
+    throw new ApiClientError('API_NOT_CONFIGURED', 'API endpoint is not configured.', 0);
+  }
+  if (!supabase) {
+    throw new ApiClientError('AUTH_NOT_CONFIGURED', 'Authentication is not configured.', 0);
+  }
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new ApiClientError('MISSING_TOKEN', 'Please sign in to continue.', 401);
+
+  let response: Response;
+  try {
+    response = await fetch(`${config.apiBaseUrl}/orders/${orderId}/upi-qr`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store',
+    });
+  } catch {
+    throw new ApiClientError('NETWORK_ERROR', 'Unable to reach the server. Check your internet connection and try again.', 0);
+  }
+  if (!response.ok) {
+    let message = 'Could not create the UPI QR code.';
+    let code = 'HTTP_ERROR';
+    try {
+      const parsed = (await response.json()) as ApiErrorBody;
+      if (parsed?.error) {
+        message = parsed.error.message;
+        code = parsed.error.code;
+      }
+    } catch {
+      /* non-JSON error body */
+    }
+    throw new ApiClientError(code, message, response.status);
+  }
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  return `data:image/png;base64,${bytesToBase64(bytes)}`;
 }
 
 export function closeOrder(orderId: string): Promise<Order> {

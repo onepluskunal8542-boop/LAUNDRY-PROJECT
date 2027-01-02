@@ -97,6 +97,7 @@ class PaymentOut(BaseModel):
     id: UUID
     amount: Decimal
     method: str
+    note: str | None = None
     created_at: datetime
 
 
@@ -127,6 +128,7 @@ class TokenPreviewOut(BaseModel):
 class PaymentCreateIn(BaseModel):
     amount: Money
     method: Literal["CASH", "UPI"]
+    note: str | None = Field(default=None, max_length=200)
 
     @field_validator("amount")
     @classmethod
