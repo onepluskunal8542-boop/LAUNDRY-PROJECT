@@ -12,7 +12,9 @@
     "build:preview": "eas build --platform android --profile preview",
     "build:release": "eas build --platform android --profile production",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test __tests__/*.test.ts"
+    "test": "node --import tsx --test __tests__/*.test.ts",
+    "eas-build-post-install": "node scripts/check-env.mjs",
+    "check:env": "node scripts/check-env.mjs"
   },
   "dependencies": {
     "@expo/metro-runtime": "~58.0.19",
