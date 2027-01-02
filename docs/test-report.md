@@ -240,3 +240,47 @@ the same commit, Chromium at 412×900. No mocked database.
 ### Not tested here
 - Actual WhatsApp delivery (opens the WhatsApp app on a phone; nothing is sent by the API).
 - Behaviour on the physical device — handed to the owner as the install/verify checklist.
+
+## 10. Roles, provisioning and multi-tenant isolation (2027-01-02)
+
+Environment: production Supabase database, local API for the new code, web build of the same
+commit, Chromium at 412×900. Accounts created through the real provisioning paths.
+
+### Automated
+- `pytest` — **51 passed** (14 new in `tests/test_roles.py`): employee refused on analytics,
+  settings and the QR image; UPI verification refused without the permission; closure refused
+  without the permission; shop accounts refused on all four `/dev` routes; suspended membership
+  and suspended business refused with distinct codes; developer identity has no shop and no
+  shop rights; role/permission maps cannot be widened.
+- `npm test` — **32 passed** (3 new contract tests: role branches in Home/Settings/Pay, developer
+  routes registered, session hook never reads a role from storage).
+- `tsc --noEmit` — clean.
+
+### Live API checks
+| Check | Result |
+| --- | --- |
+| `GET /me` as developer | `{role: "developer", shop: null, permissions: {}}` |
+| `GET /dev/overview` | 1 business, ₹5,293 collected today, 3 accounts, error count |
+| `POST /dev/accounts` (Admin API path) | staff1 created, `provisioning: admin_api`, signs in |
+| `POST /dev/accounts` (direct path, no service key) | staff2 created, `provisioning: direct`, signs in |
+| `GET /dev/accounts` | owner, 2 employees, 1 developer |
+| `PATCH /dev/accounts/{id}` suspend | `/me` → `403 ACCOUNT_SUSPENDED`; restored |
+| `PATCH /dev/businesses/{id}/status` suspend | owner `/me` → `403 BUSINESS_SUSPENDED`; restored |
+| `PATCH /dev/accounts/{id}` revoke `payment.verify_upi` | UPI payment → `403 PERMISSION_DENIED`, cash unaffected |
+| `GET /dev/audit` | account.create / account.update / business.status / business.inspect rows |
+
+### UI walkthrough
+1. Developer signs in → platform home: 1 business, 3 accounts, error count, business card with
+   today/month/orders/staff; Accounts screen lists every login with suspend buttons; Monitoring
+   shows failure counters, recent failures and the audit trail; business detail shows money,
+   members and recent orders with the suspend switch.
+2. Owner signs in → unchanged home **plus** the Collections card (this month ₹5,293, last month
+   ₹0, outstanding ₹66,906, open/closed 5/6, monthly bar).
+3. Employee signs in → home shows only New order, token search, open orders and recent orders.
+   Body text contains no "Collected today"; Settings contains no "Save settings"; the UPI button
+   is disabled with the explanation when the permission is revoked.
+
+### Not tested here
+- Physical-device behaviour for each role (the owner can now sign in as staff to check).
+- Deleting accounts (out of scope on purpose: accounts are suspended, never deleted, so the
+  order history they created stays attributable).

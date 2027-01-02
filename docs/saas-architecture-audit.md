@@ -87,11 +87,11 @@ no developer surface, no realtime sync.
 
 | # | Requirement (prompt part) | Today | Planned action | Effort |
 | --- | --- | --- | --- | --- |
-| 1 | Three roles DEV/OWNER/EMPLOYEE (P1) | only `owner` | extend `shop_members` (`role` values + `status`), add `platform_admins`, central permission dependency in the API | M |
-| 2 | Developer console: businesses, accounts, global data, monitoring, audit (P1) | none | new `developer` role + `/dev/*` API + developer UI (see decision D1) | L |
-| 3 | Controlled provisioning, no public signup (P2) | manual Supabase user + SQL link | `/dev/businesses`, `/dev/accounts` endpoints using GoTrue Admin API | M |
-| 4 | Owner dashboard with monthly analytics (P2) | today-only dashboard | `GET /analytics/monthly` (confirmed payments, business timezone) + chart screen | M |
-| 5 | Employee dashboard + restrictions (P3) | no roles | role-aware `/me` returns permissions; employee tabs limited; aggregates 403 for employees | M |
+| 1 | Three roles DEV/OWNER/EMPLOYEE (P1) | only `owner` | **DONE (1.1.3)** — `shop_members.status/permissions`, `platform_admins`, `require_*` dependencies, RLS hardening | M |
+| 2 | Developer console: businesses, accounts, global data, monitoring, audit (P1) | none | **DONE (1.1.3)** — `/dev/*` API + in-app developer screens (your D1 answer: same app, own account) | L |
+| 3 | Controlled provisioning, no public signup (P2) | manual Supabase user + SQL link | **DONE (1.1.3)** — Admin API path + GoTrue-compatible direct path, both tested | M |
+| 4 | Owner dashboard with monthly analytics (P2) | today-only dashboard | **DONE (1.1.3)** — `GET /analytics/monthly` + Collections card with monthly bars | M |
+| 5 | Employee dashboard + restrictions (P3) | no roles | **DONE (1.1.3)** — employee home without money aggregates; analytics/settings refused server-side | M |
 | 6 | Shared order system + realtime (P4) | shared within shop, polling | keep shared tables; add Supabase Realtime subscription or 15 s polling on open order | M |
 | 7 | Atomic unique tokens (P4) | done (`allocate_order_token`) | keep, add regression test for 2 shops in parallel | S |
 | 8 | Order mgmt incl. item prices, collection date (P5) | items have no price; `expected_delivery_date` only | add `order_items.price`, keep `expected_delivery_date` as the collection date (documented alias) | S |
@@ -106,7 +106,7 @@ no developer surface, no realtime sync.
 | 17 | UI/UX design system (P14) | done | reuse tokens/components for the new screens | — |
 | 18 | Error handling & reliability (P15) | done + error boundaries | extend to payment window (no false success, timeouts, retries) | S |
 | 19 | Mandatory QA incl. real APK (P16) | browser QA only | scripted QA matrix; device checks must be performed by the owner (honest limit) | M |
-| 20 | Monitoring: errors, failures, audits (P1 D, P5) | server logs only | `activity_logs`, `platform_audit_logs`, `error_events`, `GET /dev/monitoring` | M |
+| 20 | Monitoring: errors, failures, audits (P1 D, P5) | server logs only | **DONE (1.1.3)** — `activity_logs`, `platform_audit_logs`, `error_events` + `/dev/monitoring` and `/dev/audit` | M |
 
 Effort scale: S ≤ ½ day, M = 1–2 days, L = 3–5 days of focused work.
 
@@ -204,9 +204,10 @@ plus matching RLS policies as a second layer.
 
 ## 8. Phase plan (each phase ends with tests + a report, no phase is "assumed" done)
 
-**Progress:** Phase 3 (payment window) and Phase 4 (WhatsApp templates) shipped in release 1.1.2
-as an OTA to runtime 1.1.1. The order you chose was money features first (D3). Next up is Phase 2
-(roles, provisioning, developer console) — the demo credentials question is answered in D1/D2.
+**Progress:** Phase 3 (payment window) and Phase 4 (WhatsApp templates) shipped in release 1.1.2;
+Phase 2 (three roles, provisioning, developer console, audit, monitoring) shipped in release 1.1.3 —
+both as OTAs to runtime 1.1.1. Next: Phase 5 (deeper analytics/realtime) and Phase 6 (QA matrix on
+two businesses). Roles and credentials are documented in `docs/roles-and-permissions.md`.
 
 
 | Phase | Content | Verification gate |

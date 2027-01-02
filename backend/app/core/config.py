@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     supabase_url: str = ""
     supabase_jwt_secret: str = ""
     supabase_jwt_audience: str = "authenticated"
+    # Server-side only. Enables the supported Supabase Admin API path for provisioning.
+    # It is never sent to the app and never embedded in the APK.
+    supabase_service_role_key: str = ""
 
     database_url: str = ""
     allowed_origins: str = "http://localhost:8081"

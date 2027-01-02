@@ -57,3 +57,16 @@ def apply_rls_context(db: Session, user_id: UUID) -> None:
     claims = json.dumps({"sub": str(user_id), "role": "authenticated"})
     db.execute(text("SELECT set_config('request.jwt.claims', :claims, true)"), {"claims": claims})
     db.execute(text("SET LOCAL ROLE authenticated"))
+
+
+def clear_rls_context(db: Session) -> None:
+    """Return the session to the privileged database role.
+
+    Only used by platform (developer) endpoints, and only *after* the caller has been
+    verified as a platform admin: those queries legitimately span businesses and read
+    `auth.users` for account administration, which the `authenticated` role may not do.
+    """
+    try:
+        db.execute(text("RESET ROLE"))
+    except Exception:  # pragma: no cover - already privileged
+        pass

@@ -38,7 +38,7 @@ export default function LoginScreen() {
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.card}>
             <BrandMark />
-            <Text style={styles.heading}>Owner sign in</Text>
+            <Text style={styles.heading}>Sign in</Text>
             <Text style={styles.subheading}>Sign in to manage today’s orders.</Text>
 
             {!config.isSupabaseConfigured ? (
@@ -53,7 +53,7 @@ export default function LoginScreen() {
               keyboardType="email-address"
               textContentType="emailAddress"
               autoComplete="email"
-              placeholder="owner@shop.com"
+              placeholder="you@shop.com"
               editable={!isSubmitting}
             />
             <Field
@@ -84,7 +84,7 @@ export default function LoginScreen() {
           </View>
 
           <View style={styles.goldRule} />
-          <Text style={styles.footnote}>One owner account · Orders sync to the cloud</Text>
+          <Text style={styles.footnote}>Owner, staff and developer accounts · Orders sync to the cloud</Text>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

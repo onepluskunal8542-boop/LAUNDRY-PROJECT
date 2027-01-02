@@ -2,6 +2,13 @@ import { config } from '@/constants/config';
 import type {
   ApiErrorBody,
   Dashboard,
+  DevAccount,
+  DevAuditEntry,
+  DevBusiness,
+  DevMonitoring,
+  DevOverview,
+  MonthlyAnalytics,
+  MonthlyPoint,
   MeResponse,
   Order,
   OrderCreatePayload,
@@ -244,4 +251,65 @@ export function updateSettings(payload: {
   upi_id?: string;
 }): Promise<MeResponse> {
   return apiFetch<MeResponse>('/settings', { method: 'PATCH', body: payload });
+}
+
+/* ---------------------------------------------------------------------------------------
+ * Owner analytics (owner only — employees are refused by the API on purpose)
+ * ------------------------------------------------------------------------------------- */
+export function getMonthlyAnalytics(months = 6): Promise<MonthlyAnalytics> {
+  return apiFetch<MonthlyAnalytics>(`/analytics/monthly?months=${months}`);
+}
+
+/* ---------------------------------------------------------------------------------------
+ * Developer console. Every one of these 403s for a shop account, enforced server-side.
+ * ------------------------------------------------------------------------------------- */
+export function getDevOverview(): Promise<DevOverview> {
+  return apiFetch<DevOverview>('/dev/overview');
+}
+
+export function getDevBusiness(shopId: string): Promise<DevBusiness & {
+  members: DevAccount[];
+  recent_orders: Array<{
+    token_display: string;
+    status: string;
+    estimated_total: string;
+    received_at: string;
+    customer_name: string;
+  }>;
+  monthly_history: MonthlyPoint[];
+}> {
+  return apiFetch(`/dev/businesses/${shopId}`);
+}
+
+export function setDevBusinessStatus(shopId: string, status: 'active' | 'suspended'): Promise<{ status: string }> {
+  return apiFetch(`/dev/businesses/${shopId}/status`, { method: 'PATCH', body: { status } });
+}
+
+export function getDevAccounts(): Promise<{ items: DevAccount[] }> {
+  return apiFetch<{ items: DevAccount[] }>('/dev/accounts');
+}
+
+export function createDevAccount(payload: {
+  email: string;
+  password: string;
+  role: 'developer' | 'owner' | 'employee';
+  shop_id?: string | null;
+  display_name?: string | null;
+}): Promise<{ user_id: string; email: string; role: string; provisioning: string }> {
+  return apiFetch('/dev/accounts', { method: 'POST', body: payload });
+}
+
+export function updateDevAccount(
+  userId: string,
+  payload: { status?: 'active' | 'suspended'; role?: 'owner' | 'employee'; display_name?: string; permissions?: Record<string, boolean> },
+): Promise<{ user_id: string; changes: Record<string, unknown> }> {
+  return apiFetch(`/dev/accounts/${userId}`, { method: 'PATCH', body: payload });
+}
+
+export function getDevMonitoring(): Promise<DevMonitoring> {
+  return apiFetch<DevMonitoring>('/dev/monitoring');
+}
+
+export function getDevAudit(limit = 50): Promise<{ items: DevAuditEntry[] }> {
+  return apiFetch<{ items: DevAuditEntry[] }>(`/dev/audit?limit=${limit}`);
 }

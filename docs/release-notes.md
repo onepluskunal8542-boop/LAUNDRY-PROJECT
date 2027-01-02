@@ -173,3 +173,40 @@ Runtime 1.1.1 · delivered as an over-the-air update to the installed APK (no re
   on an open one.
 - Full UI run: cash ₹200 → UPI ₹400 → ₹0 outstanding → closed → delivery confirmation shows
   `CASH + UPI` and ₹600. Screenshots 21–26 in `docs/screenshots/redesign/`.
+
+## 1.1.3 — Three access levels, provisioning and the developer console (2027-01-02, OTA)
+
+Runtime 1.1.1 · over-the-air update.
+
+**Roles (Parts 1–3 of the SaaS brief)**
+- **Developer** (`platform_admins`) — own console: every business with today/month/all-time
+  collections, account management with provisioning and suspension, monitoring (errors, auth
+  failures, payment failures), and the audit trail.
+- **Owner** — everything as before, plus a *Collections* card (this month, last month, open /
+  closed, monthly history bars) built from confirmed payments in the business timezone.
+- **Employee** — new home with no money aggregates: new order, token search, open orders,
+  recent orders. Shop settings, the UPI QR image and collection totals are refused by the API.
+
+**Enforcement (server-side, on every request)**
+- `GET /me` now returns `{role, permissions, shop, settings, display_name}` and is the only
+  source the app uses to decide which screens to show — nothing is stored on the device.
+- `require_permission()` / `require_owner()` / `require_platform_admin()` dependencies.
+- RLS second layer: `laundydesk_current_shop_id()` requires an active membership in an active
+  business; `platform_admins`, `platform_audit_logs` and `error_events` have no client policies.
+- Suspended account → `403 ACCOUNT_SUSPENDED`; suspended business → `403 BUSINESS_SUSPENDED`.
+
+**Accounts**
+- `POST /dev/businesses` creates a business, its settings, its token counter and its owner login.
+- `POST /dev/accounts` provisions owner/employee/developer logins; `PATCH /dev/accounts/{id}`
+  suspends, reactivates, renames or changes permissions. Two provisioning paths (Supabase Admin
+  API, or GoTrue-compatible direct provisioning when no service-role key is present) — both tested.
+- Public registration remains disabled.
+
+**Data (migration `0007_role_model.sql`, applied)**
+- `shop_members.status|display_name|permissions`, `shops.status|created_by`
+- new: `platform_admins`, `activity_logs`, `platform_audit_logs`, `error_events`
+- functions `laundydesk_membership()`, hardened `laundydesk_current_shop_id()` (SECURITY DEFINER)
+- legacy `role = 'owner'` constraint replaced by `('owner','employee')`
+
+**Screens added**: developer home, accounts, monitoring/audit, business detail; owner
+collections card; employee home. Screenshots 27–33.

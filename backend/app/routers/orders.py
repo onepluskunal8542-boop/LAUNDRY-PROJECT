@@ -7,7 +7,14 @@ from sqlalchemy.orm import Session
 
 from ..core.db import get_db
 from ..core.errors import ApiError
-from ..dependencies.auth import AuthContext, get_auth_context
+from ..dependencies.auth import (
+    PERM_ANALYTICS,
+    PERM_CLOSE_ORDER,
+    PERM_VERIFY_UPI,
+    AuthContext,
+    get_auth_context,
+    require_permission,
+)
 from ..schemas.order import (
     DashboardOut,
     OrderCreateIn,
@@ -17,6 +24,7 @@ from ..schemas.order import (
     ReceiptOut,
     TokenPreviewOut,
 )
+from ..services import analytics
 from ..services import order as order_service
 from ..services import orders_query
 from ..services import payment as payment_service
@@ -65,9 +73,20 @@ def list_orders(
 @router.get("/dashboard", response_model=DashboardOut)
 def read_dashboard(
     db: Session = Depends(get_db),
-    auth: AuthContext = Depends(get_auth_context),
+    auth: AuthContext = Depends(require_permission(PERM_ANALYTICS)),
 ) -> DashboardOut:
+    """Shop-wide money figures. Employees are refused here on purpose (Part 3C)."""
     return orders_query.dashboard(db, auth)
+
+
+@router.get("/analytics/monthly")
+def read_monthly_analytics(
+    months: int = 6,
+    db: Session = Depends(get_db),
+    auth: AuthContext = Depends(require_permission(PERM_ANALYTICS)),
+) -> dict:
+    """Confirmed collections by month in the business timezone, plus balances and counts."""
+    return analytics.owner_overview(db, auth, months=months)
 
 
 @router.get("/orders/{order_id}", response_model=OrderOut)
@@ -138,6 +157,15 @@ def record_payment(
 ) -> OrderOut:
     if not idempotency_key:
         raise ApiError(422, "MISSING_IDEMPOTENCY_KEY", "A payment must include an Idempotency-Key header.")
+    # Verifying a UPI transfer is a permission, not a UI toggle: an employee without it
+    # can still take cash, but cannot mark a UPI payment as received.
+    if payload.method == "UPI" and not auth.can(PERM_VERIFY_UPI):
+        raise ApiError(
+            403,
+            "PERMISSION_DENIED",
+            "Your account cannot verify UPI payments. Record it as CASH or ask the owner.",
+            {"permission": PERM_VERIFY_UPI},
+        )
     return payment_service.record_payment(db, auth, order_id, payload, idempotency_key)
 
 
@@ -145,6 +173,6 @@ def record_payment(
 def close_order(
     order_id: UUID,
     db: Session = Depends(get_db),
-    auth: AuthContext = Depends(get_auth_context),
+    auth: AuthContext = Depends(require_permission(PERM_CLOSE_ORDER)),
 ) -> OrderOut:
     return payment_service.close_order(db, auth, order_id)

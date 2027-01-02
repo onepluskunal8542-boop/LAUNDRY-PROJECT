@@ -18,6 +18,7 @@ from ..core.logging import get_logger
 from ..dependencies.auth import AuthContext
 from ..models.orders import Order, Payment
 from ..schemas.order import OrderOut, PaymentCreateIn
+from .activity import log_activity
 from .order import get_order
 
 logger = get_logger(__name__)
@@ -87,6 +88,14 @@ def record_payment(
                 transaction_reference=(payload.transaction_reference or "").strip() or None,
             )
         )
+        log_activity(
+            db,
+            auth,
+            "payment.recorded",
+            entity_type="order",
+            entity_id=order.id,
+            meta={"amount": str(payload.amount), "method": payload.method},
+        )
         db.commit()
     except IntegrityError as exc:
         db.rollback()
@@ -127,6 +136,7 @@ def close_order(db: Session, auth: AuthContext, order_id: UUID) -> OrderOut:
 
         order.status = "CLOSED"
         order.closed_at = datetime.now(timezone.utc)
+        log_activity(db, auth, "order.closed", entity_type="order", entity_id=order.id)
         order.closed_by = auth.user_id
         db.commit()
     except ApiError:

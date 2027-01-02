@@ -38,6 +38,12 @@ class FakeRow:
 class FakeSession:
     def __init__(self, linked: bool = True) -> None:
         self.linked = linked
+        # Phase 2 knobs: role of the membership, membership/shop status, developer flag.
+        self.role = "owner"
+        self.member_status = "active"
+        self.shop_status = "active"
+        self.platform_admin = False
+        self.permissions: dict[str, bool] = {}
         self.order = None
         self.rls_claims: list[str] = []
         self.rls_role_set = False
@@ -71,11 +77,58 @@ class FakeSession:
         if "SET LOCAL ROLE" in sql:
             self.rls_role_set = True
             return FakeRow({})
+        if sql.strip().startswith("INSERT INTO activity_logs") or sql.strip().startswith("INSERT INTO platform_audit_logs"):
+            return FakeRow({})
+        if "FROM platform_admins" in sql:
+            return FakeRow({"display_name": "Developer"}) if self.platform_admin else FakeRow({})
         if "FROM orders" in sql:
             return FakeRow({'order': self.order})
+        if "FROM laundydesk_membership()" in sql:
+            if not self.linked:
+                return FakeRow({})
+            return FakeRow(
+                {
+                    "shop_id": SHOP_ID,
+                    "role": self.role,
+                    "status": self.member_status,
+                    "display_name": None,
+                    "permissions": self.permissions,
+                    "shop_status": self.shop_status,
+                }
+            )
         if "FROM shop_members" in sql:
-            return FakeRow({"shop_id": SHOP_ID, "role": "owner"}) if self.linked else FakeRow({})
+            if not self.linked:
+                return FakeRow({})
+            return FakeRow(
+                {
+                    "shop_id": SHOP_ID,
+                    "role": self.role,
+                    "status": self.member_status,
+                    "display_name": None,
+                    "permissions": self.permissions,
+                    "shop_status": self.shop_status,
+                }
+            )
         raise AssertionError(f"Unexpected SQL in Phase 0 test: {sql}")
+
+    def begin_nested(self):
+        class _Ctx:
+            def __enter__(self_inner):
+                return self_inner
+
+            def __exit__(self_inner, *exc):
+                return False
+
+        return _Ctx()
+
+    def commit(self) -> None:
+        pass
+
+    def rollback(self) -> None:
+        pass
+
+    def add(self, _obj) -> None:
+        pass
 
     def get(self, model, identifier):
         if model is Shop and identifier == SHOP_ID:

@@ -9,8 +9,12 @@ import { Screen } from '@/components/Screen';
 import { StatCard } from '@/components/StatCard';
 import { ErrorView, LoadingView } from '@/components/StateViews';
 import { colors, fonts, radius, spacing, typography } from '@/constants/theme';
+import { DeveloperHome } from '@/components/DeveloperHome';
+import { EmployeeHome } from '@/components/EmployeeHome';
+import { MonthlyCollectionCard } from '@/components/MonthlyCollectionCard';
 import { useAppUpdate } from '@/hooks/useAppUpdate';
-import { getDashboard, getMe, getTokenPreview } from '@/services/api';
+import { useSession } from '@/hooks/useSession';
+import { getDashboard, getTokenPreview } from '@/services/api';
 import { formatINR } from '@/utils/format';
 import { asArray } from '@/utils/safe';
 
@@ -23,11 +27,19 @@ function greeting(): string {
 
 export default function HomeScreen() {
   const { updateReady, isApplying, applyUpdate } = useAppUpdate();
-  const me = useQuery({ queryKey: ['me'], queryFn: getMe });
-  const dashboard = useQuery({ queryKey: ['dashboard'], queryFn: getDashboard });
-  const preview = useQuery({ queryKey: ['token-preview'], queryFn: getTokenPreview });
+  const session = useSession();
+  const isOwner = session.isOwner;
+  // Shop-wide money figures are owner-only; the API refuses this endpoint for employees.
+  const dashboard = useQuery({ queryKey: ['dashboard'], queryFn: getDashboard, enabled: isOwner });
+  const preview = useQuery({
+    queryKey: ['token-preview'],
+    queryFn: getTokenPreview,
+    enabled: !session.isDeveloper,
+  });
 
-  const shopName = me.data?.shop.name ?? 'Your shop';
+  const shopName = session.isDeveloper
+    ? 'LaundryDesk Platform'
+    : (session.shopName ?? 'Your shop');
   const recent = useMemo(() => asArray<NonNullable<typeof dashboard.data>['recent_orders'][number]>(dashboard.data?.recent_orders), [dashboard.data]);
 
   return (
@@ -37,7 +49,10 @@ export default function HomeScreen() {
           <Text style={styles.shop} numberOfLines={2}>
             {shopName}
           </Text>
-          <Text style={styles.greeting}>{greeting()}, owner</Text>
+          <Text style={styles.greeting}>
+            {greeting()},{' '}
+            {session.isDeveloper ? (session.displayName ?? 'developer') : session.isEmployee ? (session.displayName ?? 'staff') : 'owner'}
+          </Text>
         </View>
         <Pressable
           accessibilityRole="button"
@@ -61,82 +76,93 @@ export default function HomeScreen() {
         </Card>
       ) : null}
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Create a new order"
-        onPress={() => router.push('/(app)/new-order')}
-        style={({ pressed }) => [styles.cta, pressed && styles.ctaPressed]}
-      >
-        <View style={styles.ctaTop}>
-          <Text style={styles.ctaTitle}>New order</Text>
-          <View style={styles.ctaPlus}>
-            <Text style={styles.ctaPlusGlyph}>+</Text>
-          </View>
-        </View>
-        <Text style={styles.ctaHint}>
-          Next token {preview.data?.token_display ?? '— — — — —'}
-        </Text>
-      </Pressable>
-
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Search orders"
-        onPress={() => router.push('/(app)/(tabs)/orders')}
-        style={({ pressed }) => [styles.search, pressed && styles.searchPressed]}
-      >
-        <View style={styles.searchIcon}>
-          <View style={styles.searchLens} />
-          <View style={styles.searchHandle} />
-        </View>
-        <Text style={styles.searchPlaceholder}>Search token, name or mobile</Text>
-      </Pressable>
-
-      {dashboard.isLoading ? <LoadingView label="Loading today…" /> : null}
-      {dashboard.isError ? (
-        <ErrorView
-          message={dashboard.error instanceof Error ? dashboard.error.message : 'Dashboard could not be loaded.'}
-          onRetry={() => void dashboard.refetch()}
-        />
-      ) : null}
-
-      {dashboard.data ? (
-        <>
-          <Text style={styles.sectionTitle}>Today</Text>
-          <View style={styles.grid}>
-            <StatCard label="Orders today" value={String(dashboard.data.orders_today)} />
-            <StatCard label="Collected today" value={formatINR(dashboard.data.collected_today)} tone="success" />
-            <StatCard
-              label="Pending balance"
-              value={formatINR(dashboard.data.outstanding_balance)}
-              tone={Number(dashboard.data.outstanding_balance) > 0 ? 'warning' : 'neutral'}
-            />
-            <StatCard label="Open orders" value={String(dashboard.data.open_orders)} />
-          </View>
-        </>
-      ) : null}
-
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Recent orders</Text>
-        <Pressable onPress={() => router.push('/(app)/(tabs)/orders')} accessibilityRole="button">
-          <Text style={styles.link}>See all</Text>
-        </Pressable>
-      </View>
-
-      {recent.length === 0 && dashboard.data ? (
-        <Card style={styles.emptyCard}>
-          <Text style={styles.emptyTitle}>No orders yet</Text>
-          <Text style={styles.emptyBody}>Tap “New order” to create the first one. Each order gets the next token number.</Text>
-        </Card>
+      {session.isDeveloper ? (
+        <DeveloperHome />
+      ) : session.isEmployee ? (
+        <EmployeeHome displayName={session.displayName} />
       ) : (
-        recent
-          .slice(0, 6)
-          .map((order) => (
-            <OrderRow
-              key={order.id}
-              order={order}
-              onPress={() => router.push({ pathname: '/(app)/order/[id]', params: { id: order.id } })}
+        <>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Create a new order"
+            onPress={() => router.push('/(app)/new-order')}
+            style={({ pressed }) => [styles.cta, pressed && styles.ctaPressed]}
+          >
+            <View style={styles.ctaTop}>
+              <Text style={styles.ctaTitle}>New order</Text>
+              <View style={styles.ctaPlus}>
+                <Text style={styles.ctaPlusGlyph}>+</Text>
+              </View>
+            </View>
+            <Text style={styles.ctaHint}>Next token {preview.data?.token_display ?? '— — — — —'}</Text>
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Search orders"
+            onPress={() => router.push('/(app)/(tabs)/orders')}
+            style={({ pressed }) => [styles.search, pressed && styles.searchPressed]}
+          >
+            <View style={styles.searchIcon}>
+              <View style={styles.searchLens} />
+              <View style={styles.searchHandle} />
+            </View>
+            <Text style={styles.searchPlaceholder}>Search token, name or mobile</Text>
+          </Pressable>
+
+          {dashboard.isLoading ? <LoadingView label="Loading today…" /> : null}
+          {dashboard.isError ? (
+            <ErrorView
+              message={dashboard.error instanceof Error ? dashboard.error.message : 'Dashboard could not be loaded.'}
+              onRetry={() => void dashboard.refetch()}
             />
-          ))
+          ) : null}
+
+          {dashboard.data ? (
+            <>
+              <Text style={styles.sectionTitle}>Today</Text>
+              <View style={styles.grid}>
+                <StatCard label="Orders today" value={String(dashboard.data.orders_today)} />
+                <StatCard label="Collected today" value={formatINR(dashboard.data.collected_today)} tone="success" />
+                <StatCard
+                  label="Pending balance"
+                  value={formatINR(dashboard.data.outstanding_balance)}
+                  tone={Number(dashboard.data.outstanding_balance) > 0 ? 'warning' : 'neutral'}
+                />
+                <StatCard label="Open orders" value={String(dashboard.data.open_orders)} />
+              </View>
+            </>
+          ) : null}
+
+          <View style={styles.sectionHeaderSpacer} />
+          <MonthlyCollectionCard />
+
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Recent orders</Text>
+            <Pressable onPress={() => router.push('/(app)/(tabs)/orders')} accessibilityRole="button">
+              <Text style={styles.link}>See all</Text>
+            </Pressable>
+          </View>
+
+          {recent.length === 0 && dashboard.data ? (
+            <Card style={styles.emptyCard}>
+              <Text style={styles.emptyTitle}>No orders yet</Text>
+              <Text style={styles.emptyBody}>
+                Tap “New order” to create the first one. Each order gets the next token number.
+              </Text>
+            </Card>
+          ) : (
+            recent
+              .slice(0, 6)
+              .map((order) => (
+                <OrderRow
+                  key={order.id}
+                  order={order}
+                  onPress={() => router.push({ pathname: '/(app)/order/[id]', params: { id: order.id } })}
+                />
+              ))
+          )}
+        </>
       )}
     </Screen>
   );
@@ -224,6 +250,7 @@ const styles = StyleSheet.create({
   },
   link: { ...typography.bodyStrong, color: colors.primary },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+  sectionHeaderSpacer: { height: spacing.lg },
   emptyCard: { gap: spacing.xs },
   emptyTitle: { ...typography.subtitle, color: colors.text },
   emptyBody: { ...typography.body, color: colors.textMuted },

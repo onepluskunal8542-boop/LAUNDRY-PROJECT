@@ -7,6 +7,8 @@ import { Screen } from '@/components/Screen';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { EmptyView, ErrorView, LoadingView } from '@/components/StateViews';
 import { colors, radius, spacing, typography } from '@/constants/theme';
+import { Card } from '@/components/Card';
+import { useSession } from '@/hooks/useSession';
 import { getOrders } from '@/services/api';
 import { asArray } from '@/utils/safe';
 
@@ -18,6 +20,7 @@ const FILTERS = [
 ] as const;
 
 export default function OrdersScreen() {
+  const session = useSession();
   const [search, setSearch] = useState('');
   const [debounced, setDebounced] = useState('');
   const [filter, setFilter] = useState<StatusFilter>('ALL');
@@ -30,10 +33,25 @@ export default function OrdersScreen() {
   const orders = useQuery({
     queryKey: ['orders', debounced, filter],
     queryFn: () => getOrders(debounced, filter === 'ALL' ? undefined : filter),
+    // A developer has no shop of their own: orders are inspected per business from Home.
+    enabled: !session.isDeveloper,
   });
 
   const items = useMemo(() => asArray<NonNullable<typeof orders.data>['items'][number]>(orders.data?.items), [orders.data]);
   const total = orders.data?.total ?? 0;
+
+  if (session.isDeveloper) {
+    return (
+      <Screen>
+        <Text style={styles.title}>Orders</Text>
+        <Card>
+          <Text style={styles.developerNote}>
+            Orders belong to a business. Open a business from Home to inspect its orders, members and collections.
+          </Text>
+        </Card>
+      </Screen>
+    );
+  }
 
   return (
     <Screen scroll={false}>
@@ -99,6 +117,7 @@ export default function OrdersScreen() {
 }
 
 const styles = StyleSheet.create({
+  developerNote: { ...typography.body, color: colors.textMuted },
   title: { ...typography.display, color: colors.text },
   subtitle: { ...typography.body, color: colors.textMuted, marginBottom: spacing.lg },
   search: {

@@ -23,7 +23,13 @@ def to_me(db: Session, auth: AuthContext, settings: ShopSettings, shop: Shop | N
         raise ApiError(404, "SHOP_NOT_FOUND", "Shop configuration is incomplete.")
     settings_out = ShopSettingsOut.model_validate(settings)
     settings_out.has_upi_qr_image = bool(settings.upi_qr_image)
-    return MeResponse(shop=shop, settings=settings_out, role=auth.role)
+    return MeResponse(
+        shop=shop,
+        settings=settings_out,
+        role=auth.role,
+        display_name=auth.display_name,
+        permissions=dict(auth.permissions),
+    )
 
 
 def get_shop_by_id(db: Session, shop_id) -> Shop | None:

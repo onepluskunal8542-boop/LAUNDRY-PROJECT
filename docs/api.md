@@ -29,7 +29,7 @@ Production has `/docs` disabled; use this document.
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/health` | Liveness + DB check (no auth) |
-| GET | `/me` | Shop profile, settings, role |
+| GET | `/me` | Role, permissions, shop and settings (shop is null for a developer) |
 | GET | `/settings` | Same as `/me` |
 | PATCH | `/settings` | Update shop name, business contact, receipt header/footer, UPI ID |
 | GET | `/orders/next-token-preview` | Next token **estimate** — never reserves |
@@ -66,6 +66,32 @@ Response `201` includes `token_number`, `token_display` (`"00001"`), `remaining_
 - Replaying the same `Idempotency-Key` returns the original order and consumes no second token.
 - The advance, if any, is stored as an ordinary payment row.
 - Balance is always `estimated_total − SUM(payments)` computed server-side.
+
+### Developer endpoints (`/dev/*`)
+
+Every route requires a `platform_admins` row; shop accounts receive `403 This area is restricted.`
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/dev/overview` | Businesses with today/month/all-time collections + headcount and error counts |
+| GET | `/dev/businesses` | Same list, flat |
+| GET | `/dev/businesses/{id}` | Detail: members, recent orders, monthly history (audited) |
+| POST | `/dev/businesses` | Create business + settings + owner login |
+| PATCH | `/dev/businesses/{id}/status` | Activate / suspend a business |
+| GET | `/dev/accounts` | Every owner/employee/developer login |
+| POST | `/dev/accounts` | Provision a login (Admin API or direct provisioning) |
+| PATCH | `/dev/accounts/{id}` | Suspend, reactivate, rename, change role or permissions |
+| GET | `/dev/monitoring` | Errors 24h/7d, auth failures, payment failures, recent failures |
+| GET | `/dev/audit` | Platform audit trail |
+
+### Role-gated shop endpoints
+
+| Endpoint | Requirement |
+| --- | --- |
+| `GET /dashboard`, `GET /analytics/monthly` | `analytics.view` (owner) |
+| `POST /orders/{id}/payments` with `method = UPI` | `payment.verify_upi` |
+| `POST /orders/{id}/close` | `order.close` |
+| `PATCH /settings`, `POST|DELETE /settings/upi-qr-image` | owner only |
 
 ### GET /orders/{id}/receipt
 

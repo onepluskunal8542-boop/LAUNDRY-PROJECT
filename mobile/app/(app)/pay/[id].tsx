@@ -19,6 +19,7 @@ import {
   recordPayment,
 } from '@/services/api';
 import { asNumber } from '@/utils/safe';
+import { PERM, useSession } from '@/hooks/useSession';
 import { formatINR } from '@/utils/format';
 import { newIdempotencyKey } from '@/utils/idempotency';
 import { openWhatsApp } from '@/utils/whatsapp';
@@ -50,6 +51,9 @@ export default function CollectPaymentScreen() {
   const [banner, setBanner] = useState<{ tone: 'success' | 'error' | 'info'; message: string } | null>(null);
   const [shareBusy, setShareBusy] = useState(false);
   const [touchedAmount, setTouchedAmount] = useState(false);
+  const session = useSession();
+  // Cash is always allowed for shop staff; verifying a UPI transfer is a permission.
+  const canVerifyUpi = session.can(PERM.verifyUpi);
 
   const idempotencyRef = useRef<string | null>(null);
 
@@ -389,13 +393,14 @@ export default function CollectPaymentScreen() {
               <Button
                 label="VERIFY PAYMENT RECEIVED"
                 onPress={() => setConfirmVerify(true)}
-                disabled={paymentMutation.isPending || upiNotConfigured}
+                disabled={paymentMutation.isPending || upiNotConfigured || !canVerifyUpi}
                 size="large"
                 style={styles.spaced}
               />
               <Text style={styles.metaText}>
-                Only press this after you have seen the money in your UPI app. Showing the QR never marks the order
-                paid.
+                {canVerifyUpi
+                  ? 'Only press this after you have seen the money in your UPI app. Showing the QR never marks the order paid.'
+                  : 'Your account is not allowed to verify UPI payments. Ask the owner, or record this as CASH.'}
               </Text>
             </Card>
           )}

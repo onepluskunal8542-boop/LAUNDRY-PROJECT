@@ -81,3 +81,44 @@ test('amounts use the Indian lakh grouping formatter everywhere', () => {
     assert.doesNotMatch(source, /toLocaleString\('en-IN', \{ style: 'currency'/);
   }
 });
+
+
+test('home, settings and the payment window respect the server-decided role', () => {
+  const home = read('app/(app)/(tabs)/home.tsx');
+  assert.match(home, /useSession/);
+  assert.match(home, /DeveloperHome/);
+  assert.match(home, /EmployeeHome/);
+  // The owner dashboard query must not even run for a non-owner.
+  assert.match(home, /enabled: isOwner/);
+
+  const settings = read('app/(app)/(tabs)/settings.tsx');
+  assert.match(settings, /canManageSettings/);
+  assert.match(settings, /session\.isDeveloper/);
+
+  const pay = read('app/(app)/pay/[id].tsx');
+  assert.match(pay, /PERM\.verifyUpi/);
+  assert.match(pay, /disabled=\{paymentMutation\.isPending \|\| upiNotConfigured \|\| !canVerifyUpi\}/);
+
+  const employeeHome = read('components/EmployeeHome.tsx');
+  // No money aggregates for employees.
+  assert.ok(!/collected_today|getDashboard/.test(employeeHome));
+});
+
+test('developer screens exist and are registered in the app stack', () => {
+  const layout = read('app/(app)/_layout.tsx');
+  for (const route of ['dev/accounts', 'dev/monitoring', 'dev/shop/[id]']) {
+    assert.match(layout, new RegExp(route.replace(/[/[]/g, (m) => '\\' + m)));
+  }
+  const accounts = read('app/(app)/dev/accounts.tsx');
+  assert.match(accounts, /createDevAccount/);
+  assert.match(accounts, /updateDevAccount/);
+  assert.match(accounts, /Suspend access/);
+});
+
+test('the session hook mirrors permissions but never stores a role locally', () => {
+  const hook = read('hooks/useSession.ts');
+  assert.match(hook, /getMe/);
+  assert.match(hook, /permissions/);
+  // Role must never be read from storage/params.
+  assert.ok(!/AsyncStorage|SecureStore|localStorage/.test(hook));
+});

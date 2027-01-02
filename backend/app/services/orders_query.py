@@ -21,6 +21,7 @@ from ..schemas.order import (
 )
 from ..schemas.shop import MeResponse
 from . import whatsapp
+from .activity import log_activity
 from .order import get_order, token_display
 
 logger = get_logger(__name__)
@@ -251,6 +252,7 @@ def update_settings(db: Session, auth: AuthContext, payload: SettingsUpdateIn) -
     if payload.upi_id is not None:
         settings.upi_id = payload.upi_id.strip() or None
 
+    log_activity(db, auth, "settings.updated", entity_type="shop", entity_id=auth.shop_id)
     db.commit()
     logger.info("settings_updated", extra={"shop_id": str(auth.shop_id)})
     from . import shop as shop_service

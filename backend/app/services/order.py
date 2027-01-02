@@ -17,6 +17,7 @@ from ..core.errors import ApiError
 from ..core.logging import get_logger
 from ..dependencies.auth import AuthContext
 from ..models.orders import Customer, Order, OrderItem, Payment, ShopTokenCounter
+from .activity import log_activity
 from ..schemas.order import (
     CustomerOut,
     OrderCreateIn,
@@ -163,6 +164,14 @@ def create_order(
                 )
             )
 
+        log_activity(
+            db,
+            auth,
+            "order.created",
+            entity_type="order",
+            entity_id=order.id,
+            meta={"token": order.token_number, "total": str(order.estimated_total)},
+        )
         db.commit()
     except IntegrityError as exc:
         db.rollback()

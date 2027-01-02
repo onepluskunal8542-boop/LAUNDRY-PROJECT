@@ -34,6 +34,10 @@ class UpiQrUploadIn(BaseModel):
 
 
 class MeResponse(BaseModel):
-    shop: ShopOut
-    settings: ShopSettingsOut
+    """Session payload. `shop`/`settings` are null for a developer account."""
+
+    shop: ShopOut | None = None
+    settings: ShopSettingsOut | None = None
     role: str
+    display_name: str | None = None
+    permissions: dict[str, bool] = Field(default_factory=dict)

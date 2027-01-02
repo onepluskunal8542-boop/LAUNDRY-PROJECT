@@ -12,13 +12,18 @@ import { Screen } from '@/components/Screen';
 import { Banner, ErrorView, LoadingView } from '@/components/StateViews';
 import { colors, spacing, typography } from '@/constants/theme';
 import { useAuth } from '@/hooks/useAuth';
-import { getMe, updateSettings } from '@/services/api';
+import { useSession } from '@/hooks/useSession';
+import { updateSettings } from '@/services/api';
 import { settingsSchema } from '@/utils/validation';
 
 export default function SettingsScreen() {
   const queryClient = useQueryClient();
   const { email, signOut } = useAuth();
-  const me = useQuery({ queryKey: ['me'], queryFn: getMe });
+  const session = useSession();
+  const me = session.me;
+  // Everything below the "Account" card is owner-only: employees may display the QR but
+  // never change the shop, and the API refuses these writes for them anyway.
+  const canManageSettings = session.isOwner;
 
   const [shopName, setShopName] = useState('');
   const [receiptHeader, setReceiptHeader] = useState('');
@@ -30,13 +35,13 @@ export default function SettingsScreen() {
   const [confirmSignOut, setConfirmSignOut] = useState(false);
 
   useEffect(() => {
-    if (!me.data) return;
-    setShopName(me.data.shop.name);
-    setReceiptHeader(me.data.settings.receipt_header);
-    setReceiptFooter(me.data.settings.receipt_footer);
-    setUpiId(me.data.settings.upi_id ?? '');
-    setBusinessContact(me.data.shop.business_contact ?? '');
-  }, [me.data]);
+    if (!me?.shop || !me.settings) return;
+    setShopName(me.shop.name);
+    setReceiptHeader(me.settings.receipt_header);
+    setReceiptFooter(me.settings.receipt_footer);
+    setUpiId(me.settings.upi_id ?? '');
+    setBusinessContact(me.shop.business_contact ?? '');
+  }, [me]);
 
   const mutation = useMutation({
     mutationFn: async () => {
@@ -69,20 +74,47 @@ export default function SettingsScreen() {
   return (
     <Screen>
       <Text style={styles.title}>Settings</Text>
-      <Text style={styles.subtitle}>Shop identity, receipts and UPI collection.</Text>
+      <Text style={styles.subtitle}>
+        {session.isDeveloper
+          ? 'Platform administrator account.'
+          : canManageSettings
+            ? 'Shop identity, receipts and UPI collection.'
+            : 'Your account and the shop you work for.'}
+      </Text>
 
-      {me.isLoading ? <LoadingView label="Loading settings…" /> : null}
-      {me.isError ? (
+      {session.isLoading ? <LoadingView label="Loading settings…" /> : null}
+      {session.isError ? (
         <ErrorView
-          message={me.error instanceof Error ? me.error.message : 'Settings could not be loaded.'}
-          onRetry={() => void me.refetch()}
+          message={session.meQueryError ?? 'Settings could not be loaded.'}
+          onRetry={() => void session.refetch()}
         />
       ) : null}
 
       {banner ? <Banner tone={banner.tone} message={banner.message} onDismiss={() => setBanner(null)} /> : null}
 
-      {me.data ? (
+      {me && session.isDeveloper ? (
         <>
+          <Card style={styles.card}>
+            <Text style={styles.cardTitle}>Developer account</Text>
+            <Text style={styles.helper}>{email ?? 'developer'}</Text>
+            <Text style={styles.helper}>
+              {me.display_name ?? 'Platform Developer'} · full control of every business, account and audit trail.
+            </Text>
+          </Card>
+          <Card style={styles.card}>
+            <Text style={styles.cardTitle}>Account</Text>
+            <Button label="Sign out" variant="secondary" onPress={() => setConfirmSignOut(true)} />
+          </Card>
+          <DiagnosticsCard />
+          <View style={styles.about}>
+            <Text style={styles.aboutText}>LaundryDesk {Constants.expoConfig?.version ?? ''}</Text>
+            <Text style={styles.aboutText}>Developer console · actions are audited.</Text>
+          </View>
+        </>
+      ) : me ? (
+        <>
+          {canManageSettings && me.shop && me.settings ? (
+            <>
           <Card style={styles.card}>
             <Text style={styles.cardTitle}>Shop</Text>
             <Field
@@ -103,7 +135,7 @@ export default function SettingsScreen() {
               hint="Leave empty and the receipt footer is used instead."
             />
             <Text style={styles.helper}>
-              {me.data.shop.slug} · {me.data.shop.currency} · {me.data.shop.timezone}
+              {me.shop?.slug} · {me.shop?.currency} · {me.shop?.timezone}
             </Text>
           </Card>
 
@@ -121,7 +153,7 @@ export default function SettingsScreen() {
             />
           </Card>
 
-          <UpiQrCard settings={me.data.settings} />
+          {me.settings ? <UpiQrCard settings={me.settings} /> : null}
 
           <Card style={styles.card}>
             <Text style={styles.cardTitle}>Receipt branding</Text>
@@ -151,10 +183,23 @@ export default function SettingsScreen() {
             loading={mutation.isPending}
             size="large"
           />
+            </>
+          ) : (
+            <Card style={styles.card}>
+              <Text style={styles.cardTitle}>Your account</Text>
+              <Text style={styles.helper}>
+                {session.displayName ?? 'Staff'} · Employee
+              </Text>
+              <Text style={styles.helper}>
+                You can create orders, take cash, and show the shop UPI QR. Only the owner can change shop settings,
+                the UPI QR image, or see collection totals.
+              </Text>
+            </Card>
+          )}
 
           <Card style={styles.card}>
             <Text style={styles.cardTitle}>Account</Text>
-            <Text style={styles.helper}>Signed in as {email ?? 'owner'}</Text>
+            <Text style={styles.helper}>Signed in as {email ?? 'staff'}</Text>
             <Button label="Sign out" variant="secondary" onPress={() => setConfirmSignOut(true)} />
           </Card>
 
