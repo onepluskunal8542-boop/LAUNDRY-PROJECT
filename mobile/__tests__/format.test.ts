@@ -24,7 +24,13 @@ test('formatToken produces five-digit zero-padded token', () => {
 });
 
 test('friendlyErrorMessage explains network and auth failures', () => {
-  assert.match(friendlyErrorMessage('fetch failed', 0), /No internet connection/);
+  assert.match(friendlyErrorMessage('fetch failed', 0), /Unable to reach the server/);
+  assert.match(friendlyErrorMessage('network request failed', 0), /internet connection/);
+  assert.match(
+    friendlyErrorMessage('The server is taking longer than usual to respond. It may be starting up — please try again.', 0),
+    /starting up/,
+  );
+  assert.doesNotMatch(friendlyErrorMessage('The server is taking longer', 0), /No internet connection/);
   assert.match(friendlyErrorMessage('expired', 401), /session has expired/);
   assert.match(friendlyErrorMessage('down', 503), /temporarily unavailable/);
   assert.equal(friendlyErrorMessage('Custom message', 400), 'Custom message');

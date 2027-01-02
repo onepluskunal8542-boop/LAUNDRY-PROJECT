@@ -20,7 +20,21 @@ interface RequestOptions {
   idempotencyKey?: string;
 }
 
+const RETRYABLE_CODES = new Set(['TIMEOUT', 'NETWORK_ERROR']);
+
 export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const isReadOnly = (options.method ?? 'GET') === 'GET';
+  try {
+    return await apiFetchOnce<T>(path, options);
+  } catch (error) {
+    const retryable = error instanceof ApiClientError && RETRYABLE_CODES.has(error.code);
+    if (!isReadOnly || !retryable) throw error;
+    // Single retry: covers a sleeping host that wakes on the second request.
+    return apiFetchOnce<T>(path, options);
+  }
+}
+
+async function apiFetchOnce<T>(path: string, options: RequestOptions = {}): Promise<T> {
   if (!config.isApiConfigured) {
     throw new ApiClientError('API_NOT_CONFIGURED', 'API endpoint is not configured.', 0);
   }
@@ -65,9 +79,17 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   } catch (error) {
     if (error instanceof ApiClientError) throw error;
     if (error instanceof Error && error.name === 'AbortError') {
-      throw new ApiClientError('TIMEOUT', 'The server took too long to respond. Please try again.', 0);
+      throw new ApiClientError(
+        'TIMEOUT',
+        'The server is taking longer than usual to respond. It may be starting up — please try again.',
+        0,
+      );
     }
-    throw new ApiClientError('NETWORK_ERROR', 'No internet connection. Please check your connection and try again.', 0);
+    throw new ApiClientError(
+      'NETWORK_ERROR',
+      'Unable to reach the server. Check your internet connection and try again.',
+      0,
+    );
   } finally {
     clearTimeout(timeout);
   }

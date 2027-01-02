@@ -142,3 +142,20 @@ Also corrected: backend CORS allowlist now includes the local review origins (`r
 **Prevention:** `scripts/check-env.mjs` runs as the `eas-build-post-install` hook and fails the build when required public config is missing or still a placeholder. Verified both ways locally (exit 1 without env, exit 0 with env).
 
 New artifact: `release/laundydesk-0.1.0-preview.apk` (92 MB), SHA-256 `45ea499c…c280b21`.
+
+## Defect found and fixed after web-preview review
+
+**Symptom (owner, web preview):** "Unable to load — No internet connection" right after signing in.
+
+**Investigation:** CORS was verified correct from e2b-style preview origins (`preflight 200`, `access-control-allow-origin` returned). The real cause was two compounding client-side flaws:
+1. `requestTimeoutMs` was 15 s, while a sleeping Render free instance needs 30–50 s to wake → every first request aborted.
+2. `friendlyErrorMessage` mapped **any** status-0 error (including timeouts and CORS rejections) to "No internet connection", so a waking server looked like a dead connection.
+
+**Fix:**
+- Client timeout raised to 60 s.
+- Timeouts now report "The server is taking longer than usual to respond. It may be starting up — please try again."
+- Network failures report "Unable to reach the server…" instead of a false "no internet" claim.
+- One automatic retry for transient timeout/network errors on read-only (GET) requests. Financial writes are **not** retried silently.
+- `.github/workflows/keep-warm.yml` pings `/health` every 10 minutes so the free instance does not sleep; removable after upgrading to a paid always-on plan.
+
+**Verified after fix:** web preview login → shop card rendered in **2.6 s**; unit tests updated (7 pass) and typecheck clean.

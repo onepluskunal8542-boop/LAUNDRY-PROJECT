@@ -23,8 +23,11 @@ export function formatToken(token: number): string {
 }
 
 export function friendlyErrorMessage(message: string, status?: number): string {
-  if (status === 0 || /network|fetch failed|aborted/i.test(message)) {
-    return 'No internet connection. Please check your connection and try again.';
+  if (/server is taking longer|starting up/i.test(message)) {
+    return 'The server is taking longer than usual to respond. It may be starting up — please try again.';
+  }
+  if (status === 0 || /network|fetch failed|unable to reach/i.test(message)) {
+    return 'Unable to reach the server. Check your internet connection and try again.';
   }
   if (status === 401) return 'Your session has expired. Please sign in again.';
   if (status === 503) return 'The server is temporarily unavailable. Please try again shortly.';

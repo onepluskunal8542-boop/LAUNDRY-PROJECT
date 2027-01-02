@@ -9,7 +9,7 @@ export const config = {
   supabaseAnonKey,
   appName: 'LaundryDesk',
   tagline: 'Every Order. One Token. Zero Confusion.',
-  requestTimeoutMs: 15000,
+  requestTimeoutMs: 60000,
   isApiConfigured: /^https:\/\//.test(apiBaseUrl),
   isSupabaseConfigured: /^https:\/\//.test(supabaseUrl) && supabaseAnonKey.length > 0,
 } as const;

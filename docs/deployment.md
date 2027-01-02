@@ -29,3 +29,12 @@
 - [ ] HTTPS enforced on backend; CORS allowlist set; production `/docs` disabled
 - [ ] No secrets in Git, `.env`, EAS public env, or APK
 - [ ] `/health` monitored; backups configured (see `backup-recovery.md`)
+
+## Keeping the Render free instance awake
+
+Render's free plan sleeps after ~15 minutes idle (30–50 s cold start). The app now tolerates this (60 s timeout, one automatic retry on reads, "server is starting up" message), but for daily shop use either:
+
+1. **Upgrade to Starter ($7/mo)** — recommended before go-live; nothing else changes, and the ping below becomes unnecessary. **Or**
+2. **Ping `/health` every 10 minutes** from an external monitor (UptimeRobot, cron-job.org) or GitHub Actions.
+
+GitHub Actions version — copy `docs/snippets/keep-warm.workflow.yml` to `.github/workflows/keep-warm.yml`. Pushing it requires a GitHub token with the `workflow` scope; our current token does not have it, which is why the file ships as a snippet.
