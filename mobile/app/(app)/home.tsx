@@ -6,11 +6,13 @@ import { Button } from '@/components/Button';
 import { Screen } from '@/components/Screen';
 import { ErrorView, LoadingView } from '@/components/StateViews';
 import { colors, radius, spacing, typography } from '@/constants/theme';
+import { useAppUpdate } from '@/hooks/useAppUpdate';
 import { useAuth } from '@/hooks/useAuth';
 import { getMe } from '@/services/api';
 
 export default function HomeScreen() {
   const { email, signOut } = useAuth();
+  const { updateReady, isApplying, applyUpdate } = useAppUpdate();
   const { data, isLoading, isError, error, refetch } = useQuery({ queryKey: ['me'], queryFn: getMe });
 
   return (
@@ -19,6 +21,18 @@ export default function HomeScreen() {
         <BrandMark size="small" showTagline={false} />
         <Button label="Sign out" variant="secondary" onPress={() => void signOut()} />
       </View>
+
+      {updateReady ? (
+        <View style={styles.updateBanner}>
+          <Text style={styles.updateText}>An update has been downloaded. Restart to apply it.</Text>
+          <Button
+            label={isApplying ? 'Restarting…' : 'Restart now'}
+            variant="secondary"
+            onPress={() => void applyUpdate()}
+            disabled={isApplying}
+          />
+        </View>
+      ) : null}
 
       {isLoading ? <LoadingView label="Loading shop details…" /> : null}
       {isError ? (
@@ -61,6 +75,16 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     marginBottom: spacing.md,
   },
+  updateBanner: {
+    backgroundColor: colors.surfaceMuted ?? colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.lg,
+    marginBottom: spacing.md,
+    gap: spacing.sm,
+  },
+  updateText: { ...typography.body, color: colors.text },
   caption: { ...typography.label, color: colors.textMuted, marginBottom: spacing.sm },
   shopName: { ...typography.title, color: colors.text, marginBottom: spacing.sm },
   meta: { ...typography.caption, color: colors.textMuted },

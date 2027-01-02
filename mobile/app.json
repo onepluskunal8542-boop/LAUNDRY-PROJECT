@@ -47,6 +47,15 @@
         "projectId": "0bb2495b-39cf-4a64-b740-646274d93935"
       }
     },
-    "owner": "kunal1622"
+    "owner": "kunal1622",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/0bb2495b-39cf-4a64-b740-646274d93935",
+      "enabled": true,
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 8000
+    }
   }
 }
