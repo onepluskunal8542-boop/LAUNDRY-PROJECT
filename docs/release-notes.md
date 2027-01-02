@@ -33,3 +33,8 @@
 - Physical device testing still pending owner verification.
 - Render free plan sleeps when idle; upgrade recommended for daily use.
 - Rate limiting is per-instance in memory.
+
+### 1.0.0 hotfix (OTA `f62edbef-b6ae-4c50-8d7c-acef6ee23d5c`)
+- **Critical:** email/password/name fields could not be typed into on a real Android device. React Native reports typing through `onChangeText`, while react-hook-form's generic `onChange` expects a DOM-style event, so controlled inputs stayed empty. The field component now binds `onChangeText` explicitly; a source-contract regression test was added.
+- Delivered over-the-air on the `preview` channel (runtimeVersion 1.0.0) — no reinstall required.
+- Root cause of why it passed earlier verification: the web build uses DOM events, so the browser walkthrough exercised a different code path than the phone.
