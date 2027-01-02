@@ -8,3 +8,28 @@
 - Documentation and automated tests; local Android JS bundle verified.
 
 **Not included (later phases):** order creation, token preview endpoint, search/history, WhatsApp receipts, payments, closure, dashboard statistics, UPI QR upload, owner data export, deployed backend, signed APK, device testing.
+
+## 1.0.0 — Complete order workflow (2027-01-02)
+
+**New**
+- New Order screen: customer details, quick-add clothing items with quantity steppers, total, optional advance (cash/UPI), delivery date, live token preview.
+- Atomic 5-digit sequential token allocation per shop; token is reserved only on successful creation.
+- Order Created / Order Details screen: large token, items, totals, payment history, status.
+- Search by token number, customer name or mobile; OPEN/CLOSED filters; recent orders.
+- WhatsApp receipt via click-to-chat with server-built, URL-encoded message; manual "receipt sent" tracking.
+- Payments: multiple cash/UPI entries, server-calculated balance, overpayment rejected, idempotent retries.
+- Order closure: only at zero balance, duplicate-close safe, full history retained.
+- Dashboard: open orders, outstanding balance, collected today, orders today.
+- Settings screen: shop name, receipt header/footer, UPI ID (configurable, never hardcoded).
+- Over-the-air updates (EAS Update) plus automatic update check with a "Restart now" prompt.
+
+**Fixed**
+- Phone numbers must be a valid 10-digit Indian number or an explicit `+CC` number (a 9-digit number could previously become a wrong WhatsApp target).
+- Search filters failed with a Postgres "ambiguous parameter" error.
+- APK builds could ship without backend configuration — the build now fails instead.
+- Cold-start requests aborted after 15 s and were mislabelled "no internet".
+
+**Known limitations**
+- Physical device testing still pending owner verification.
+- Render free plan sleeps when idle; upgrade recommended for daily use.
+- Rate limiting is per-instance in memory.

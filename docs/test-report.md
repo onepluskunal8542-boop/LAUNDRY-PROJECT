@@ -1,35 +1,58 @@
 # LaundryDesk — Test Report
 
-## Phase 0 results (2027-01-01)
+Environment: real Supabase PostgreSQL (`puslltboyumyanyhfjsz`, eu-west-1) + deployed FastAPI
+(`https://laundydesk-api.onrender.com`). No mocked database anywhere in these results.
 
-### Database migrations (real PostgreSQL via PGlite WASM)
-Command: `npm run validate:sql`
-- `0001_init.sql` — PASS
-- `0002_rls_and_functions.sql` — PASS
-- `seed.sql` — PASS (initial shop, configurable receipt header, counter = 0; no sample orders)
-- Constraint check `UNIQUE(shop_id, token_number)` — PASS
-- RLS enabled on 8 tables — PASS
-- Cross-shop RLS isolation (user A sees only shop A) — PASS
-- Cross-shop `allocate_order_token` guard raises `FORBIDDEN` — PASS
-- Sequential allocation returned tokens `1`, `2` — PASS
+## 1. Database migrations
+Command: `npm run validate:sql` → **PASS**
+- `0001_init.sql`, `0002_rls_and_functions.sql`, `0003_order_idempotency.sql`, `seed.sql`
+- RLS enabled on all 8 tables; cross-shop isolation verified; `allocate_order_token` rejects a foreign shop
+- Sequential allocation verified (tokens 1, 2)
 
-Two defects were found and fixed during this validation: an expression in a `UNIQUE` constraint (replaced with a unique functional index) and a missing `::uuid` cast / `USAGE` grant in the RLS helper schema. Final run passes cleanly.
-
-### Backend (pytest)
+## 2. Backend unit tests
 Command: `cd backend && python3 -m pytest -q` → **15 passed**
-- Health OK / DB unavailable 503 / OpenAPI available (3)
-- Auth enforcement: missing token 401, invalid token 401, shop profile + RLS context applied, unlinked account 403, verifier error envelope, write rate limit 429 (6)
-- Real PyJWT verification: valid HS256 token, expired token, wrong audience, wrong issuer, tampered signature, HTTPS config validation (6)
+Health, DB-down path, auth enforcement, unlinked-account 403, rate limiting, PyJWT HS256 verification (valid/expired/aud/iss/tampered), HTTPS config guard.
 
-Phase 0 uses test doubles for HTTP contract tests; real Postgres transaction/concurrency tests (concurrent token allocation, payment idempotency) are scheduled for Phases 1–5 against the owner's Supabase test database.
+## 3. Integration suite (live API + live Postgres)
+Command: `cd backend && python3 tests/integration_phase1_4.py` → **41 passed, 0 failed**
+Covers:
+- token preview never allocates
+- order creation, balance = total − advance, advance stored as payment
+- duplicate submit with same Idempotency-Key replays the same order (no second token)
+- sequential tokens across separate orders
+- **8 parallel creates → unique, gap-free, sequential tokens, zero failures**
+- search by token / name / phone, status filter, invalid status rejected
+- receipt text contains the token; `wa.me` URL uses the full international number; text is URL-encoded
+- receipt-sent persisted only after owner confirmation
+- partial payment, idempotent payment replay (no double charge), overpay rejected, zero rejected, missing key rejected
+- close blocked while balance outstanding; close succeeds at zero; duplicate close idempotent; payment on closed order rejected
+- closed order retains items and full payment history (3 payments)
+- dashboard aggregates; settings update; empty settings patch rejected
+- auth required on list/create; unknown order → 404
 
-### Mobile
-- `npm run typecheck` (`tsc --noEmit`, TypeScript 6.0) — **PASS**
-- `npm test` (node:test via tsx) — **7 passed** (INR/paise parsing & formatting, 5-digit token formatting, friendly errors, login/reset validation)
-- `npx expo install --check` — **Dependencies are up to date**
-- `npx expo export --platform android` — **PASS** (1512 modules, Hermes bytecode bundle produced)
+## 4. Concurrency (explicit run)
+10 simultaneous `POST /orders` against production Postgres → tokens `3…12`, **unique and sequential, 0 failures**.
 
-### Not yet performed
-- Live Supabase provisioning, live `/health` against cloud Postgres, deployed backend
-- EAS signed release APK build (requires Expo/EAS credentials)
-- Physical Android device installation, keyboard, WhatsApp handoff, offline/reconnect, restart persistence — **pending owner execution** (per owner decision)
+## 5. Mobile
+- `npm run typecheck` (TypeScript 6, strict) → **PASS**
+- `npm test` → **7 passed** (INR parsing/formatting, token formatting, error messages, form validation)
+- `npx expo install --check` → dependencies up to date
+- `npx expo export --platform android` → bundles successfully
+
+## 6. End-to-end UI walkthrough (headless browser against the real API)
+| Step | Result |
+|---|---|
+| Owner login | ✅ lands on dashboard |
+| Dashboard | ✅ open orders 0, outstanding ₹0, collected ₹0, "Next token 00001" |
+| New order | ✅ preview shows 00001 before submit; chips add items with quantity steppers; balance preview ₹950 |
+| Create order | ✅ navigates to Order created, **TOKEN 00001**, ₹1,250 total, ₹300 UPI advance, ₹950 balance |
+| Partial payment ₹500 | ✅ balance updates to ₹450, payment appears in history |
+| Settle ₹450 | ✅ balance ₹0, status shows "PAID · READY TO CLOSE" |
+| Close order | ✅ status CLOSED, closed timestamp shown, history retained |
+| Search "00001" | ✅ 1 result, Ravi Kumar |
+| Settings screen | ✅ loads real shop name, receipt header/footer, UPI field |
+
+## 7. Not performed
+- Physical Android device install/testing (**pending owner**)
+- Load testing beyond 10 concurrent writes
+- Play Store submission/review

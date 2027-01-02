@@ -22,10 +22,16 @@ LaundryDesk/
 
 ## Status
 
-**Phase 0 — Architecture & Foundation: implemented and locally verified.**
-Order lifecycle features (Phases 1–4), live cloud provisioning, hosted deployment, signed release APK, and physical device testing are **not yet delivered** and require owner credentials and phase-by-phase approval.
+**v1.0.0 — full order workflow delivered and verified against live cloud infrastructure.**
 
-See `docs/phase0-report.md` for exact test results, build status, and known limitations.
+- Live backend: `https://laundydesk-api.onrender.com` (Supabase Postgres + Auth, eu-west-1)
+- Signed APK: `release/laundydesk-1.0.0.apk` (package `com.laundydesk.app`, v2-signed)
+- Over-the-air updates wired (`expo-updates`, channel `preview`)
+- Order creation with atomic 5-digit tokens, search, WhatsApp receipts, payments, closure, dashboard, settings
+- Tests: 15 backend unit + 41 live integration + 7 mobile unit, plus a verified UI walkthrough
+
+Outstanding before daily shop use: owner device verification, Render Starter upgrade (no cold starts), optional Play Store publication.
+See `docs/phase1-4-report.md` and `docs/test-report.md`.
 
 ## Quick start (development)
 

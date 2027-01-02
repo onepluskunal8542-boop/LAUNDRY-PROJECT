@@ -1,36 +1,79 @@
 # LaundryDesk — API Reference
 
-Base URL (Phase 0, local): `http://localhost:8000`
-Interactive docs (non-production): `/docs`, OpenAPI `/openapi.json`
+Base URL (production): `https://laundydesk-api.onrender.com`
 All business endpoints require `Authorization: Bearer <Supabase access JWT>`.
+Production has `/docs` disabled; use this document.
 
-## Error format
+## Error envelope
 ```json
-{ "error": { "code": "MISSING_TOKEN", "message": "Please sign in to continue.", "details": {} } }
+{ "error": { "code": "BALANCE_OUTSTANDING", "message": "₹250.00 is still outstanding…", "details": { "remaining_balance": "250.00" } } }
 ```
-Common codes: `MISSING_TOKEN` (401), `INVALID_TOKEN` (401), `NO_SHOP_ACCESS` (403), `VALIDATION_ERROR` (422), `RATE_LIMITED` (429), `INTERNAL_ERROR` (500), `DATABASE_NOT_CONFIGURED` / `DATABASE_UNAVAILABLE` (503).
 
-## Implemented in Phase 0
+| Code | HTTP | Meaning |
+|---|---|---|
+| `MISSING_TOKEN` / `INVALID_TOKEN` | 401 | No or bad bearer token |
+| `NO_SHOP_ACCESS` | 403 | Authenticated but not linked to a shop |
+| `ORDER_NOT_FOUND` | 404 | Not found **or** belongs to another shop |
+| `VALIDATION_ERROR` | 422 | Payload invalid (see `details.fields`) |
+| `INVALID_PHONE` | 422 | Not a 10-digit Indian number or `+CC…` |
+| `PAYMENT_EXCEEDS_BALANCE` | 422 | Amount > outstanding balance |
+| `MISSING_IDEMPOTENCY_KEY` | 422 | Payment without `Idempotency-Key` |
+| `BALANCE_OUTSTANDING` | 409 | Close attempted with money due |
+| `ORDER_CLOSED` | 409 | Payment attempted on a closed order |
+| `TOKEN_LIMIT_REACHED` | 409 | Token range exhausted |
+| `RATE_LIMITED` | 429 | Too many requests |
+| `DATABASE_*` | 503 | Database unavailable/not configured |
 
-| Method | Path | Auth | Description |
-|---|---|---|---|
-| GET / HEAD | `/health` | No | Returns `{"status":"ok","database":"ok","version":"0.1.0"}`; 503 if DB unreachable |
-| GET | `/me` | Yes | Returns authenticated shop profile, settings, and role |
-
-## Planned endpoints (Phases 1–4, not yet implemented)
+## Endpoints
 
 | Method | Path | Purpose |
 |---|---|---|
-| PATCH | `/settings` | Configurable shop name, receipt header/footer, UPI ID |
-| GET | `/orders/next-token-preview` | Non-allocating next-token estimate |
-| POST | `/orders` | Atomic order creation with `Idempotency-Key` |
-| GET | `/orders` | Search by token / mobile / name, status & cursor pagination |
-| GET | `/orders/{id}` | Order detail, items, payments, DB-calculated balance |
-| POST | `/orders/{id}/payments` | Cash/UPI manual confirmation, idempotent |
-| POST | `/orders/{id}/close` | Idempotent closure requiring zero balance |
-| POST | `/orders/{id}/receipt-sent` | Manual WhatsApp-sent tracking |
-| GET | `/orders/{id}/receipt` | Server-rendered `wa_url` and message text |
-| GET | `/dashboard` | Real counts and recent orders |
-| GET | `/exports/orders` | Owner data export (CSV/JSON) |
+| GET | `/health` | Liveness + DB check (no auth) |
+| GET | `/me` | Shop profile, settings, role |
+| GET | `/settings` | Same as `/me` |
+| PATCH | `/settings` | Update shop name, receipt header/footer, UPI ID |
+| GET | `/orders/next-token-preview` | Next token **estimate** — never reserves |
+| POST | `/orders` | Create order; allocates token atomically |
+| GET | `/orders` | List/search: `?q=&status_filter=OPEN\|CLOSED&limit=&offset=` |
+| GET | `/orders/{id}` | Order detail with items, payments, balance |
+| GET | `/orders/{id}/receipt` | Server-built WhatsApp message + `wa_url` |
+| POST | `/orders/{id}/receipt-sent` | Owner-confirmed "receipt sent" (204) |
+| POST | `/orders/{id}/payments` | Record cash/UPI payment (requires `Idempotency-Key`) |
+| POST | `/orders/{id}/close` | Close order (zero balance required, idempotent) |
+| GET | `/dashboard` | Open/closed counts, outstanding, today's collections |
 
-**Note:** Planned endpoints are not registered in the running app and return 404 until their phase is implemented and approved.
+### POST /orders
+Headers: `Idempotency-Key` (optional but recommended; 8–128 chars).
+```json
+{
+  "customer": { "full_name": "Ravi Kumar", "phone": "9876543210" },
+  "items": [ { "item_name": "Shirt", "quantity": 3 }, { "item_name": "Trouser", "quantity": 2 } ],
+  "estimated_total": "850.00",
+  "advance_amount": "200.00",
+  "advance_method": "UPI",
+  "expected_delivery_date": "2027-01-04"
+}
+```
+Response `201` includes `token_number`, `token_display` (`"00001"`), `remaining_balance`, `items`, `payments`.
+
+**Guarantees**
+- Token allocated only after validation, inside the same transaction as the order (`allocate_order_token()` locks the counter row).
+- Replaying the same `Idempotency-Key` returns the original order and consumes no second token.
+- The advance, if any, is stored as an ordinary payment row.
+- Balance is always `estimated_total − SUM(payments)` computed server-side.
+
+### POST /orders/{id}/payments
+```json
+{ "amount": "500.00", "method": "UPI" }
+```
+Requires `Idempotency-Key`. Rejects overpayment, zero/negative amounts, and payments on a closed order.
+
+### POST /orders/{id}/close
+Requires zero balance. Repeat calls return the same closed order. `closed_at` is set once.
+
+## What is intentionally absent
+- Public registration, multi-user roles, branches, subscriptions
+- Payment gateway integration (UPI is manual confirmation only)
+- WhatsApp send/delivery status (click-to-chat only)
+- Delete/edit of orders or payments
+- Offline queuing of financial writes
