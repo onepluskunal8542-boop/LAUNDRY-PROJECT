@@ -1,5 +1,14 @@
 import { config } from '@/constants/config';
-import type { ApiErrorBody, MeResponse } from '@/types';
+import type {
+  ApiErrorBody,
+  Dashboard,
+  MeResponse,
+  Order,
+  OrderCreatePayload,
+  OrderListResponse,
+  Receipt,
+  TokenPreview,
+} from '@/types';
 import { friendlyErrorMessage } from '@/utils/format';
 import { supabase } from './supabase';
 
@@ -97,4 +106,62 @@ async function apiFetchOnce<T>(path: string, options: RequestOptions = {}): Prom
 
 export function getMe(): Promise<MeResponse> {
   return apiFetch<MeResponse>('/me');
+}
+
+export function getTokenPreview(): Promise<TokenPreview> {
+  return apiFetch<TokenPreview>('/orders/next-token-preview');
+}
+
+export function createOrder(payload: OrderCreatePayload, idempotencyKey: string): Promise<Order> {
+  return apiFetch<Order>('/orders', { method: 'POST', body: payload, idempotencyKey });
+}
+
+export function getOrders(query?: string, status?: 'OPEN' | 'CLOSED'): Promise<OrderListResponse> {
+  const params = new URLSearchParams();
+  if (query?.trim()) params.set('q', query.trim());
+  if (status) params.set('status_filter', status);
+  const suffix = params.toString() ? `?${params.toString()}` : '';
+  return apiFetch<OrderListResponse>(`/orders${suffix}`);
+}
+
+export function getOrder(orderId: string): Promise<Order> {
+  return apiFetch<Order>(`/orders/${orderId}`);
+}
+
+export function getReceipt(orderId: string): Promise<Receipt> {
+  return apiFetch<Receipt>(`/orders/${orderId}/receipt`);
+}
+
+export function markReceiptSent(orderId: string): Promise<void> {
+  return apiFetch<void>(`/orders/${orderId}/receipt-sent`, { method: 'POST' });
+}
+
+export function recordPayment(
+  orderId: string,
+  amount: string,
+  method: 'CASH' | 'UPI',
+  idempotencyKey: string,
+): Promise<Order> {
+  return apiFetch<Order>(`/orders/${orderId}/payments`, {
+    method: 'POST',
+    body: { amount, method },
+    idempotencyKey,
+  });
+}
+
+export function closeOrder(orderId: string): Promise<Order> {
+  return apiFetch<Order>(`/orders/${orderId}/close`, { method: 'POST' });
+}
+
+export function getDashboard(): Promise<Dashboard> {
+  return apiFetch<Dashboard>('/dashboard');
+}
+
+export function updateSettings(payload: {
+  shop_name?: string;
+  receipt_header?: string;
+  receipt_footer?: string;
+  upi_id?: string;
+}): Promise<MeResponse> {
+  return apiFetch<MeResponse>('/settings', { method: 'PATCH', body: payload });
 }

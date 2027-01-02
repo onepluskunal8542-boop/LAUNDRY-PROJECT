@@ -10,7 +10,8 @@ from .core.config import get_settings
 from .core.errors import register_exception_handlers
 from .core.logging import configure_logging, get_logger
 from .core.rate_limit import RateLimitMiddleware
-from .routers import health, me
+from .routers import health, me, orders
+from .routers import settings as settings_router
 
 logger = get_logger(__name__)
 
@@ -56,6 +57,8 @@ def create_app() -> FastAPI:
     register_exception_handlers(app)
     app.include_router(health.router)
     app.include_router(me.router)
+    app.include_router(orders.router)
+    app.include_router(settings_router.router)
     return app
 
 

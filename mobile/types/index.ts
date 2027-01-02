@@ -32,3 +32,94 @@ export interface ApiErrorBody {
 }
 
 export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
+
+export interface Customer {
+  id: string;
+  full_name: string;
+  phone_e164: string;
+  phone_display: string | null;
+}
+
+export interface OrderItem {
+  id: string;
+  item_name: string;
+  quantity: number;
+  sort_order: number;
+}
+
+export interface Payment {
+  id: string;
+  amount: string;
+  method: 'CASH' | 'UPI';
+  created_at: string;
+}
+
+export interface Order {
+  id: string;
+  token_number: number;
+  token_display: string;
+  status: OrderStatus;
+  estimated_total: string;
+  total_received: string;
+  remaining_balance: string;
+  received_at: string;
+  expected_delivery_date: string;
+  closed_at: string | null;
+  receipt_sent_at: string | null;
+  notes: string | null;
+  customer: Customer;
+  items: OrderItem[];
+  payments: Payment[];
+}
+
+export interface OrderListItem {
+  id: string;
+  token_number: number;
+  token_display: string;
+  status: OrderStatus;
+  customer_name: string;
+  customer_phone: string;
+  estimated_total: string;
+  total_received: string;
+  remaining_balance: string;
+  received_at: string;
+  expected_delivery_date: string;
+}
+
+export interface OrderListResponse {
+  items: OrderListItem[];
+  total: number;
+}
+
+export interface TokenPreview {
+  next_token: number;
+  token_display: string;
+  token_max: number;
+}
+
+export interface Receipt {
+  order_id: string;
+  token_display: string;
+  message: string;
+  wa_url: string;
+  phone_e164: string;
+}
+
+export interface Dashboard {
+  open_orders: number;
+  closed_orders: number;
+  outstanding_balance: string;
+  collected_today: string;
+  orders_today: number;
+  recent_orders: OrderListItem[];
+}
+
+export interface OrderCreatePayload {
+  customer: { full_name: string; phone: string };
+  items: { item_name: string; quantity: number }[];
+  estimated_total: string;
+  advance_amount: string;
+  advance_method: 'CASH' | 'UPI';
+  expected_delivery_date: string;
+  notes?: string | null;
+}
